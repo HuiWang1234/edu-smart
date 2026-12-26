@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人主页 - 管理员端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+<!--      <div class="page-head">-->
+<!--        <div>-->
+<!--          <h1>个人主页</h1>-->
+<!--          <p>管理员端工作台 · 用户审核、账号运维与系统支撑</p>-->
+<!--        </div>-->
+<!--        <div id="role-tag"></div>-->
+<!--      </div>-->
+
+      <div class="grid-4" style="margin-bottom:18px">
+        <div class="stat blue"><div class="stat-label">用户总数</div><div class="stat-value" id="stat-total">-</div><div class="stat-note">平台已注册账号</div></div>
+        <div class="stat amber"><div class="stat-label">待审核</div><div class="stat-value" id="stat-pending">-</div><div class="stat-note">等待管理员核实身份</div></div>
+        <div class="stat green"><div class="stat-label">已通过</div><div class="stat-value" id="stat-approved">-</div><div class="stat-note">可正常登录使用</div></div>
+        <div class="stat red"><div class="stat-label">已驳回</div><div class="stat-value" id="stat-rejected">-</div><div class="stat-note">需重新提交申请</div></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">个人信息</h2>
+        <div class="info-list" id="profile"></div>
+        <div style="margin-top:20px">
+          <a class="btn btn-outline btn-sm" href="/common/profile.html">修改手机号等个人信息</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">管理员端业务模块</h2>
+        <div class="module-grid">
+          <div class="module-card"><h3>用户与角色管理</h3><p>权限分配、学生账号维护、账号启停</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>密码重置与登录记录</h3><p>查看登录日志、失败原因与异常 IP</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>站内通知</h3><p>消息模板、通知发布、发送记录与未读状态</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>班级与学生管理</h3><p>按年级专业分组、学生名单导入与导出</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>系统参数</h3><p>初始密码、上传限制、默认评测服务地址</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>个人信息与修改密码</h3><p>维护个人资料与登录密码</p><div class="todo">待开发</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  (async function () {
+    const user = await EduLayout.init('home');
+    if (!user) return;
+    const roleTag = document.getElementById('role-tag');
+    if (roleTag) roleTag.innerHTML = Edu.roleBadge(user.roleCode, user.roleName);
+    document.getElementById('profile').innerHTML = `
+      <div class="info-item"><span class="k">登录账号</span><span class="v">${Edu.escapeHtml(user.username)}</span></div>
+      <div class="info-item"><span class="k">姓名</span><span class="v">${Edu.escapeHtml(user.realName)}</span></div>
+      <div class="info-item"><span class="k">角色</span><span class="v">${Edu.escapeHtml(user.roleName)}</span></div>
+      <div class="info-item"><span class="k">手机号</span><span class="v">${Edu.escapeHtml(user.phone)}</span></div>
+      <div class="info-item"><span class="k">邮箱</span><span class="v">${Edu.escapeHtml(user.email)}</span></div>
+      <div class="info-item"><span class="k">账号状态</span><span class="v">${Edu.statusBadge(user.status)}</span></div>
+      <div class="info-item"><span class="k">审核状态</span><span class="v">${Edu.auditBadge(user.auditStatus)}</span></div>
+      <div class="info-item"><span class="k">创建时间</span><span class="v">${Edu.formatTime(user.createdAt)}</span></div>`;
+    try {
+      const s = await Edu.api('/api/admin/audit/stats');
+      document.getElementById('stat-total').textContent = s.TOTAL ?? 0;
+      document.getElementById('stat-pending').textContent = s.PENDING ?? 0;
+      document.getElementById('stat-approved').textContent = s.APPROVED ?? 0;
+      document.getElementById('stat-rejected').textContent = s.REJECTED ?? 0;
+    } catch (e) { Edu.toast(e.message, false); }
+  })();
+</script>
+</body>
+</html>

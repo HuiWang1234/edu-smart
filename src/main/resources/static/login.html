@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 - 课程智慧教学平台 EduHub</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-panel">
+    <div class="auth-box">
+      <div class="auth-eyebrow">EDUHUB · 统一身份认证</div>
+      <h2>欢迎登录</h2>
+      <p class="subtitle">请输入账号和密码，系统将自动识别角色并跳转</p>
+      <div id="alert" class="alert alert-error"></div>
+      <form id="login-form">
+        <div class="form-group">
+          <label for="username">登录账号<span class="req">*</span></label>
+          <input id="username" name="username" placeholder="请输入用户名 / 学号" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="password">密码<span class="req">*</span></label>
+          <div class="input-with-action">
+            <input id="password" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" required>
+<!--            <button type="button" class="toggle-pwd" data-target="password">显示</button>-->
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit" id="submit-btn">登 录</button>
+      </form>
+      <div class="auth-footer">还没有账号？<a href="/register.html">立即注册（教师 / 学生）</a></div>
+
+      <details class="demo-box">
+        <summary>演示账号快捷填充（密码均为 123456）</summary>
+        <div class="demo-chips">
+          <button type="button" class="demo-chip" data-user="admin">管理员 admin</button>
+          <button type="button" class="demo-chip" data-user="teacher001">教师 teacher001</button>
+          <button type="button" class="demo-chip" data-user="20240101">学生 20240101</button>
+          <button type="button" class="demo-chip" data-user="teacher_pending">待审核 teacher_pending</button>
+          <button type="button" class="demo-chip" data-user="20240199">已停用 20240199</button>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+<script src="/common/js/common.js"></script>
+<script>
+  const params = new URLSearchParams(location.search);
+  const redirect = params.get('redirect');
+
+  document.querySelectorAll('.toggle-pwd').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.target);
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? '隐藏' : '显示';
+    });
+  });
+
+  document.querySelectorAll('.demo-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('username').value = btn.dataset.user;
+      document.getElementById('password').value = '123456';
+      Edu.clearAlert('alert');
+    });
+  });
+
+  document.getElementById('login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    Edu.clearAlert('alert');
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true;
+    btn.textContent = '登录中...';
+    try {
+      const user = await Edu.api('/api/auth/login', {
+        method: 'POST',
+        body: {
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value
+        }
+      });
+      const target = (redirect && redirect.startsWith('/') && !redirect.startsWith('//'))
+        ? redirect : user.homePath;
+      location.href = target;
+    } catch (err) {
+      Edu.alertBox('alert', err.message);
+      btn.disabled = false;
+      btn.textContent = '登 录';
+    }
+  });
+</script>
+</body>
+</html>

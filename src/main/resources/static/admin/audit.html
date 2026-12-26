@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>用户审核 - 管理员端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+<!--      <div class="page-head">-->
+<!--        <div>-->
+<!--          <h1>用户审核</h1>-->
+<!--          <p>审核教师与学生注册申请，通过后方可登录；驳回须填写原因</p>-->
+<!--        </div>-->
+<!--        <button class="btn btn-outline" id="refresh-btn" type="button">刷新列表</button>-->
+<!--      </div>-->
+
+      <div class="grid-4" style="margin-bottom:18px">
+        <div class="stat blue"><div class="stat-label">用户总数</div><div class="stat-value" id="stat-total">-</div><div class="stat-note">平台已注册账号</div></div>
+        <div class="stat amber"><div class="stat-label">待审核</div><div class="stat-value" id="stat-pending">-</div><div class="stat-note">等待管理员核实身份</div></div>
+        <div class="stat green"><div class="stat-label">已通过</div><div class="stat-value" id="stat-approved">-</div><div class="stat-note">可正常登录使用</div></div>
+        <div class="stat red"><div class="stat-label">已驳回</div><div class="stat-value" id="stat-rejected">-</div><div class="stat-note">需重新提交申请</div></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <select id="filter-status">
+            <option value="PENDING">待审核</option>
+            <option value="ALL">全部状态</option>
+            <option value="APPROVED">已通过</option>
+            <option value="REJECTED">已驳回</option>
+          </select>
+          <input id="filter-keyword" placeholder="搜索账号 / 姓名 / 学号">
+          <button class="btn btn-primary" id="search-btn" type="button">查询</button>
+          <button class="btn btn-outline" id="refresh-btn" type="button">刷新列表</button>
+        </div>
+
+        <div id="alert" class="alert alert-error"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+            <tr>
+              <th>ID</th><th>登录账号</th><th>姓名</th><th>角色</th><th>学号</th>
+              <th>手机号</th><th>邮箱</th><th>账号状态</th><th>审核状态</th>
+              <th>审核备注</th><th>注册时间</th><th>操作</th>
+            </tr>
+            </thead>
+            <tbody id="user-tbody">
+            <tr><td colspan="12" class="empty">加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 驳回原因弹窗 -->
+<div class="modal-mask" id="reject-modal">
+  <div class="modal">
+    <h3>驳回注册申请</h3>
+    <p id="reject-target"></p>
+    <div class="form-group">
+      <label for="reject-remark">驳回原因<span class="req">*</span></label>
+      <textarea id="reject-remark" rows="3" placeholder="请填写驳回原因，例如：教师资格证明材料不清晰，请重新上传"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="reject-cancel">取消</button>
+      <button class="btn btn-danger" type="button" id="reject-confirm">确认驳回</button>
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  let rejectUserId = null;
+
+  async function loadStats() {
+    try {
+      const s = await Edu.api('/api/admin/audit/stats');
+      document.getElementById('stat-total').textContent = s.TOTAL ?? 0;
+      document.getElementById('stat-pending').textContent = s.PENDING ?? 0;
+      document.getElementById('stat-approved').textContent = s.APPROVED ?? 0;
+      document.getElementById('stat-rejected').textContent = s.REJECTED ?? 0;
+    } catch (e) { Edu.alertBox('alert', e.message); }
+  }
+
+  async function loadUsers() {
+    Edu.clearAlert('alert');
+    const status = document.getElementById('filter-status').value;
+    const keyword = document.getElementById('filter-keyword').value.trim();
+    const tbody = document.getElementById('user-tbody');
+    try {
+      const users = await Edu.api(`/api/admin/audit/users?auditStatus=${encodeURIComponent(status)}&keyword=${encodeURIComponent(keyword)}`);
+      if (!users.length) {
+        tbody.innerHTML = '<tr><td colspan="12" class="empty">暂无符合条件的用户</td></tr>';
+        return;
+      }
+      tbody.innerHTML = users.map(u => {
+        const actions = u.auditStatus === 'PENDING'
+          ? `<div class="actions">
+               <button class="btn btn-success btn-sm" data-action="APPROVE" data-id="${u.userId}">通过</button>
+               <button class="btn btn-danger btn-sm" data-action="REJECT" data-id="${u.userId}">驳回</button>
+             </div>`
+          : (u.auditStatus === 'REJECTED'
+            ? `<button class="btn btn-success btn-sm" data-action="APPROVE" data-id="${u.userId}">重新通过</button>`
+            : '<span style="color:#9ca3af">已审核</span>');
+        return `<tr>
+          <td>${u.userId}</td>
+          <td>${Edu.escapeHtml(u.username)}</td>
+          <td>${Edu.escapeHtml(u.realName)}</td>
+          <td>${Edu.roleBadge(u.roleCode, u.roleName)}</td>
+          <td>${Edu.escapeHtml(u.studentNo)}</td>
+          <td>${Edu.escapeHtml(u.phone)}</td>
+          <td>${Edu.escapeHtml(u.email)}</td>
+          <td>${Edu.statusBadge(u.status)}</td>
+          <td>${Edu.auditBadge(u.auditStatus)}</td>
+          <td>${Edu.escapeHtml(u.auditRemark)}</td>
+          <td>${Edu.formatTime(u.createdAt)}</td>
+          <td>${actions}</td>
+        </tr>`;
+      }).join('');
+    } catch (e) {
+      tbody.innerHTML = '<tr><td colspan="12" class="empty">加载失败</td></tr>';
+      Edu.alertBox('alert', e.message);
+    }
+  }
+
+  async function decide(userId, decision, remark) {
+    try {
+      await Edu.api('/api/admin/audit/decide', {
+        method: 'POST',
+        body: { userId, decision, remark: remark || null }
+      });
+      Edu.toast(decision === 'APPROVE' ? '审核已通过' : '已驳回申请', true);
+      await Promise.all([loadUsers(), loadStats()]);
+    } catch (e) {
+      Edu.toast(e.message, false);
+    }
+  }
+
+  document.getElementById('user-tbody').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    const action = btn.dataset.action;
+    if (action === 'APPROVE') {
+      decide(id, 'APPROVE', null);
+    } else if (action === 'REJECT') {
+      rejectUserId = id;
+      document.getElementById('reject-target').textContent = `请填写驳回「${btn.closest('tr').children[2].textContent}（${btn.closest('tr').children[1].textContent}）」注册申请的原因：`;
+      document.getElementById('reject-remark').value = '';
+      document.getElementById('reject-modal').classList.add('show');
+    }
+  });
+
+  document.getElementById('reject-cancel').addEventListener('click', () => {
+    document.getElementById('reject-modal').classList.remove('show');
+    rejectUserId = null;
+  });
+  document.getElementById('reject-confirm').addEventListener('click', async () => {
+    const remark = document.getElementById('reject-remark').value.trim();
+    if (!remark) { Edu.toast('请填写驳回原因', false); return; }
+    const id = rejectUserId;
+    document.getElementById('reject-modal').classList.remove('show');
+    rejectUserId = null;
+    await decide(id, 'REJECT', remark);
+  });
+
+  document.getElementById('search-btn').addEventListener('click', loadUsers);
+  document.getElementById('filter-status').addEventListener('change', loadUsers);
+  document.getElementById('filter-keyword').addEventListener('keydown', e => {
+    if (e.key === 'Enter') loadUsers();
+  });
+  const refreshBtn = document.getElementById('refresh-btn');
+  if (refreshBtn) refreshBtn.addEventListener('click', () => {
+    loadUsers(); loadStats();
+  });
+
+  (async function () {
+    const user = await EduLayout.init('audit');
+    if (!user) return;
+    await Promise.all([loadUsers(), loadStats()]);
+  })();
+</script>
+</body>
+</html>

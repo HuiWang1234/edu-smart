@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人信息 - 课程智慧教学平台</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+<!--      <div class="page-head">-->
+<!--        <div>-->
+<!--          <h1>个人信息</h1>-->
+<!--          <p>可修改手机号、邮箱、姓名等个人资料；登录账号、角色与审核状态由系统统一管理</p>-->
+<!--        </div>-->
+<!--        <a class="btn btn-outline" id="back-home" href="/">← 返回个人主页</a>-->
+<!--      </div>-->
+
+      <div class="card">
+        <h2 class="card-title">基本信息</h2>
+        <div id="alert" class="alert alert-error"></div>
+        <div id="success" class="alert alert-success"></div>
+        <form id="profile-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="username">登录账号</label>
+              <input id="username" readonly>
+            </div>
+            <div class="form-group">
+              <label>所属角色</label>
+              <div id="role-display" style="padding-top:8px"></div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="realName">姓名<span class="req">*</span></label>
+              <input id="realName" required maxlength="64">
+            </div>
+            <div class="form-group">
+              <label for="phone">手机号<span class="req">*</span></label>
+              <input id="phone" required maxlength="20">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="gender">性别</label>
+              <select id="gender">
+                <option value="">未填写</option>
+                <option value="M">男</option>
+                <option value="F">女</option>
+                <option value="OTHER">其他</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="email">邮箱</label>
+              <input id="email" type="email" maxlength="128" placeholder="选填">
+            </div>
+          </div>
+          <div id="student-extra" style="display:none">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="grade">年级</label>
+                <input id="grade" maxlength="32" placeholder="如：2024级">
+              </div>
+              <div class="form-group">
+                <label for="major">专业</label>
+                <input id="major" maxlength="64" placeholder="如：软件工程">
+              </div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>账号状态</label>
+              <div id="status-display" style="padding-top:8px"></div>
+            </div>
+            <div class="form-group">
+              <label>审核状态</label>
+              <div id="audit-display" style="padding-top:8px"></div>
+            </div>
+          </div>
+          <div style="margin-top:18px;display:flex;gap:10px">
+            <button class="btn btn-primary" type="submit" id="save-btn">保存修改</button>
+            <button class="btn btn-outline" type="button" id="reset-btn">恢复原值</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">账号信息</h2>
+        <div class="info-list" id="meta"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  let currentUser = null;
+
+  function fillForm(u) {
+    document.getElementById('username').value = u.username || '';
+    document.getElementById('realName').value = u.realName || '';
+    document.getElementById('phone').value = u.phone || '';
+    document.getElementById('gender').value = u.gender || '';
+    document.getElementById('email').value = u.email || '';
+    document.getElementById('grade').value = u.grade || '';
+    document.getElementById('major').value = u.major || '';
+    document.getElementById('role-display').innerHTML = Edu.roleBadge(u.roleCode, u.roleName);
+    document.getElementById('status-display').innerHTML = Edu.statusBadge(u.status);
+    document.getElementById('audit-display').innerHTML = Edu.auditBadge(u.auditStatus);
+    document.getElementById('meta').innerHTML = `
+      <div class="info-item"><span class="k">用户 ID</span><span class="v">${u.userId}</span></div>
+      <div class="info-item"><span class="k">学号</span><span class="v">${Edu.escapeHtml(u.studentNo)}</span></div>
+      <div class="info-item"><span class="k">创建时间</span><span class="v">${Edu.formatTime(u.createdAt)}</span></div>
+      <div class="info-item"><span class="k">审核备注</span><span class="v">${Edu.escapeHtml(u.auditRemark)}</span></div>`;
+  }
+
+  (async function () {
+    const user = await EduLayout.init('profile');
+    if (!user) return;
+    currentUser = user;
+    fillForm(user);
+    const backHome = document.getElementById('back-home');
+    if (backHome) backHome.href = user.homePath;
+    document.getElementById('student-extra').style.display = user.roleCode === 'STUDENT' ? 'block' : 'none';
+  })();
+
+  document.getElementById('reset-btn').addEventListener('click', () => {
+    if (currentUser) fillForm(currentUser);
+    Edu.clearAlert('alert');
+    Edu.clearAlert('success');
+  });
+
+  document.getElementById('profile-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    Edu.clearAlert('alert');
+    Edu.clearAlert('success');
+    const btn = document.getElementById('save-btn');
+    btn.disabled = true;
+    btn.textContent = '保存中...';
+    try {
+      const updated = await Edu.api('/api/profile', {
+        method: 'PUT',
+        body: {
+          realName: document.getElementById('realName').value.trim(),
+          phone: document.getElementById('phone').value.trim(),
+          gender: document.getElementById('gender').value,
+          email: document.getElementById('email').value.trim(),
+          grade: document.getElementById('grade').value.trim(),
+          major: document.getElementById('major').value.trim()
+        }
+      });
+      currentUser = updated;
+      fillForm(updated);
+      // 同步顶栏姓名与头像
+      const chip = document.querySelector('.user-chip strong');
+      if (chip) chip.textContent = updated.realName || updated.username;
+      const avatar = document.querySelector('.avatar');
+      if (avatar) avatar.textContent = (updated.realName || updated.username || 'U').slice(0, 1);
+      Edu.alertBox('success', '个人信息已保存', 'success');
+      Edu.toast('修改成功', true);
+    } catch (err) {
+      Edu.alertBox('alert', err.message);
+      Edu.toast(err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '保存修改';
+    }
+  });
+</script>
+</body>
+</html>

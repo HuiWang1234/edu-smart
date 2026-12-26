@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>注册 - 课程智慧教学平台 EduHub</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+</head>
+<body>
+<div class="auth-page">
+  <div class="auth-panel">
+    <div class="auth-box" style="max-width:520px">
+      <div class="auth-eyebrow">EDUHUB · 统一身份认证</div>
+      <h2>账号注册</h2>
+      <p class="subtitle">请选择身份并填写信息，提交后等待管理员审核</p>
+      <div id="alert" class="alert alert-error"></div>
+      <div id="success" class="alert alert-success"></div>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label>注册身份<span class="req">*</span></label>
+          <div class="radio-group">
+            <label><input type="radio" name="roleCode" value="TEACHER" checked> 教师</label>
+            <label><input type="radio" name="roleCode" value="STUDENT"> 学生</label>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="username">登录账号<span class="req">*</span></label>
+            <input id="username" required placeholder="3~64 个字符，学生建议填学号">
+          </div>
+          <div class="form-group">
+            <label for="realName">姓名<span class="req">*</span></label>
+            <input id="realName" required placeholder="真实姓名">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="password">密码<span class="req">*</span></label>
+            <div class="input-with-action">
+              <input id="password" type="password" required placeholder="不少于 6 位">
+<!--              <button type="button" class="toggle-pwd" data-target="password">显示</button>-->
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="confirm">确认密码<span class="req">*</span></label>
+            <div class="input-with-action">
+              <input id="confirm" type="password" required placeholder="再次输入密码">
+<!--              <button type="button" class="toggle-pwd" data-target="confirm">显示</button>-->
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="gender">性别</label>
+            <select id="gender">
+              <option value="">请选择</option>
+              <option value="M">男</option>
+              <option value="F">女</option>
+              <option value="OTHER">其他</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="phone">手机号<span class="req">*</span></label>
+            <input id="phone" required placeholder="用于账号联系与找回">
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="email">邮箱</label>
+          <input id="email" type="email" placeholder="选填">
+        </div>
+
+        <div id="student-fields" style="display:none">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="studentNo">学号<span class="req">*</span></label>
+              <input id="studentNo" placeholder="学生必填，须唯一">
+            </div>
+            <div class="form-group">
+              <label for="grade">年级</label>
+              <input id="grade" placeholder="如：2024级">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="major">专业</label>
+            <input id="major" placeholder="如：软件工程">
+          </div>
+        </div>
+
+        <button class="btn btn-primary btn-block" type="submit" id="submit-btn">提交注册</button>
+      </form>
+      <div class="auth-footer">已有账号？<a href="/login.html">返回登录</a></div>
+    </div>
+  </div>
+</div>
+<script src="/common/js/common.js"></script>
+<script>
+  const roleRadios = document.querySelectorAll('input[name="roleCode"]');
+  const studentFields = document.getElementById('student-fields');
+
+  function syncRoleFields() {
+    const isStudent = document.querySelector('input[name="roleCode"]:checked').value === 'STUDENT';
+    studentFields.style.display = isStudent ? 'block' : 'none';
+    document.getElementById('studentNo').required = isStudent;
+  }
+  roleRadios.forEach(r => r.addEventListener('change', syncRoleFields));
+  syncRoleFields();
+
+  document.querySelectorAll('.toggle-pwd').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.target);
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? '隐藏' : '显示';
+    });
+  });
+
+  document.getElementById('register-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    Edu.clearAlert('alert');
+    Edu.clearAlert('success');
+    const password = document.getElementById('password').value;
+    if (password !== document.getElementById('confirm').value) {
+      Edu.alertBox('alert', '两次输入的密码不一致');
+      return;
+    }
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true;
+    btn.textContent = '提交中...';
+    try {
+      await Edu.api('/api/auth/register', {
+        method: 'POST',
+        body: {
+          username: document.getElementById('username').value.trim(),
+          password,
+          realName: document.getElementById('realName').value.trim(),
+          roleCode: document.querySelector('input[name="roleCode"]:checked').value,
+          gender: document.getElementById('gender').value,
+          phone: document.getElementById('phone').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          studentNo: document.getElementById('studentNo').value.trim(),
+          grade: document.getElementById('grade').value.trim(),
+          major: document.getElementById('major').value.trim()
+        }
+      });
+      Edu.alertBox('success', '注册成功！账号状态为「待审核」，请等待管理员审核通过后登录。', 'success');
+      document.getElementById('register-form').reset();
+      syncRoleFields();
+    } catch (err) {
+      Edu.alertBox('alert', err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '提交注册';
+    }
+  });
+</script>
+</body>
+</html>

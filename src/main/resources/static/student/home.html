@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人主页 - 学生端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+<!--      <div class="page-head">-->
+<!--        <div>-->
+<!--          <h1>个人主页</h1>-->
+<!--          <p>学生端工作台 · 课程学习、作业、考试、AI 助教与实验</p>-->
+<!--        </div>-->
+<!--        <div id="role-tag"></div>-->
+<!--      </div>-->
+
+      <div class="card">
+        <h2 class="card-title">个人信息</h2>
+        <div class="info-list" id="profile"></div>
+        <div style="margin-top:20px">
+          <a class="btn btn-outline btn-sm" href="/common/profile.html">修改手机号等个人信息</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">学生端业务模块</h2>
+        <div class="module-grid">
+          <div class="module-card"><h3>课程学习</h3><p>课程搜索、详情、大纲与课程资料</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>作业提交</h3><p>在线提交文本与附件、截止前重交、查看评语</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>在线考试</h3><p>倒计时作答、自动保存、到时自动交卷</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>课程 AI 助教</h3><p>AI 会话、历史记录、作业题目自动解析</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>在线实验与评测</h3><p>代码编辑提交、编译输出与用例通过情况</p><div class="todo">待开发</div></div>
+          <div class="module-card"><h3>知识图谱与个人中心</h3><p>按章浏览知识点、我的成绩与通知设置</p><div class="todo">待开发</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  (async function () {
+    const user = await EduLayout.init('home');
+    if (!user) return;
+    const roleTag = document.getElementById('role-tag');
+    if (roleTag) roleTag.innerHTML = Edu.roleBadge(user.roleCode, user.roleName);
+    document.getElementById('profile').innerHTML = `
+      <div class="info-item"><span class="k">登录账号</span><span class="v">${Edu.escapeHtml(user.username)}</span></div>
+      <div class="info-item"><span class="k">姓名</span><span class="v">${Edu.escapeHtml(user.realName)}</span></div>
+      <div class="info-item"><span class="k">学号</span><span class="v">${Edu.escapeHtml(user.studentNo)}</span></div>
+      <div class="info-item"><span class="k">年级 / 专业</span><span class="v">${Edu.escapeHtml(user.grade)} ${Edu.escapeHtml(user.major)}</span></div>
+      <div class="info-item"><span class="k">手机号</span><span class="v">${Edu.escapeHtml(user.phone)}</span></div>
+      <div class="info-item"><span class="k">邮箱</span><span class="v">${Edu.escapeHtml(user.email)}</span></div>
+      <div class="info-item"><span class="k">账号状态</span><span class="v">${Edu.statusBadge(user.status)}</span></div>
+      <div class="info-item"><span class="k">审核状态</span><span class="v">${Edu.auditBadge(user.auditStatus)}</span></div>`;
+  })();
+</script>
+</body>
+</html>
