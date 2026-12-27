@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>站内通知 - 管理员端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    .tab-bar { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+    .tab-btn {
+      border: none; background: transparent; padding: 9px 18px; font-size: 13px; font-weight: 600;
+      color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+    }
+    .tab-btn.active { color: var(--green-900); border-bottom-color: var(--green-800); }
+    .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+    .pager button { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+    .var-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 10px 0 4px; }
+    .var-box { border: 1px solid var(--border); background: var(--green-50); border-radius: 4px; padding: 12px 14px; }
+    .var-box label { display: block; font-size: 12px; font-weight: 600; color: var(--green-900); margin-bottom: 6px; }
+    .var-box input { min-height: 34px; font-size: 12.5px; }
+    .hint-line { color: var(--muted); font-size: 12px; margin: 4px 0 12px; }
+    .notice-item { border: 1px solid var(--border); border-radius: 5px; padding: 14px 16px; margin-bottom: 10px; background: #fff; }
+    .notice-item.unread { border-left: 3px solid var(--green-800); background: #FAFCFA; }
+    .notice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .notice-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .notice-meta { font-size: 11.5px; color: var(--muted); margin: 5px 0 8px; }
+    .notice-body { font-size: 13px; color: var(--text); line-height: 1.7; white-space: pre-wrap; }
+    .notice-actions { margin-top: 10px; display: flex; gap: 8px; }
+    .val-cell { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+    textarea { min-height: 90px; resize: vertical; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+      <div class="grid-4" style="margin-bottom:18px">
+        <div class="stat blue"><div class="stat-label">通知总数</div><div class="stat-value" id="stat-total">-</div><div class="stat-note">历史发布条数</div></div>
+        <div class="stat green"><div class="stat-label">送达总量</div><div class="stat-value" id="stat-delivered">-</div><div class="stat-note">累计收件箱条数</div></div>
+        <div class="stat green"><div class="stat-label">已读</div><div class="stat-value" id="stat-read">-</div><div class="stat-note">用户已查阅</div></div>
+        <div class="stat amber"><div class="stat-label">未读</div><div class="stat-value" id="stat-unread">-</div><div class="stat-note">待查阅通知</div></div>
+      </div>
+
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="publish" type="button">发布通知</button>
+        <button class="tab-btn" data-tab="records" type="button">发送记录</button>
+        <button class="tab-btn" data-tab="inbox" type="button">我的收件箱</button>
+      </div>
+
+      <!-- 发布通知 -->
+      <div class="card" id="panel-publish">
+        <div id="publish-alert" class="alert alert-error"></div>
+        <div class="form-group">
+          <label for="tpl-select">选用消息模板（可选）</label>
+          <select id="tpl-select"><option value="">不使用模板，直接填写内容</option></select>
+          <div class="form-hint">选择模板后填写变量，将自动填充下方标题与内容；${变量名} 须全部替换后才能发布</div>
+        </div>
+        <div id="tpl-vars"></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="target-mode">发送对象<span class="req">*</span></label>
+            <select id="target-mode">
+              <option value="role">按角色群发</option>
+              <option value="user">指定单个用户</option>
+            </select>
+          </div>
+          <div class="form-group" id="role-wrap">
+            <label for="target-role">接收角色<span class="req">*</span></label>
+            <select id="target-role">
+              <option value="STUDENT">全体学生</option>
+              <option value="TEACHER">全体教师</option>
+              <option value="ALL">全体用户</option>
+              <option value="ADMIN">全体管理员</option>
+            </select>
+          </div>
+          <div class="form-group" id="user-wrap" style="display:none">
+            <label for="target-user">接收用户<span class="req">*</span></label>
+            <select id="target-user"></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="notice-title">通知标题<span class="req">*</span></label>
+          <input id="notice-title" maxlength="255" placeholder="请输入通知标题">
+        </div>
+        <div class="form-group">
+          <label for="notice-content">通知内容<span class="req">*</span></label>
+          <textarea id="notice-content" placeholder="请输入通知正文"></textarea>
+        </div>
+        <div class="form-group">
+          <label for="notice-jump">点击跳转地址（可选）</label>
+          <input id="notice-jump" placeholder="站内路径，如 /student/studenta/homework.html">
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px">
+          <button class="btn btn-outline" type="button" id="publish-reset">清空表单</button>
+          <button class="btn btn-primary" type="button" id="publish-submit">发布通知</button>
+        </div>
+      </div>
+
+      <!-- 发送记录 -->
+      <div class="card" id="panel-records" style="display:none">
+        <div class="toolbar">
+          <select id="rec-role">
+            <option value="">全部目标</option>
+            <option value="STUDENT">学生</option>
+            <option value="TEACHER">教师</option>
+            <option value="ADMIN">管理员</option>
+            <option value="ALL">全体用户</option>
+          </select>
+          <input id="rec-keyword" style="max-width:280px" placeholder="搜索标题 / 内容 / 发布人">
+          <button class="btn btn-primary" id="rec-search" type="button">查询</button>
+          <button class="btn btn-outline" id="rec-reset" type="button">重置筛选</button>
+        </div>
+        <div id="rec-alert" class="alert alert-error"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+            <tr>
+              <th>ID</th><th>通知标题</th><th>接收对象</th><th>发布人</th>
+              <th>发布时间</th><th>送达</th><th>已读</th><th>未读</th><th>操作</th>
+            </tr>
+            </thead>
+            <tbody id="rec-tbody"><tr><td colspan="9" class="empty">加载中...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span id="rec-page-info">-</span>
+          <button class="btn btn-outline btn-sm" id="rec-prev" type="button">上一页</button>
+          <button class="btn btn-outline btn-sm" id="rec-next" type="button">下一页</button>
+        </div>
+      </div>
+
+      <!-- 我的收件箱 -->
+      <div class="card" id="panel-inbox" style="display:none">
+        <div class="toolbar">
+          <select id="inbox-filter">
+            <option value="ALL">全部通知</option>
+            <option value="UNREAD">仅未读</option>
+          </select>
+          <button class="btn btn-outline" id="inbox-readall" type="button">全部标为已读</button>
+        </div>
+        <div id="inbox-alert" class="alert alert-error"></div>
+        <div id="inbox-list"><div class="empty">加载中...</div></div>
+        <div class="pager">
+          <span id="inbox-page-info">-</span>
+          <button class="btn btn-outline btn-sm" id="inbox-prev" type="button">上一页</button>
+          <button class="btn btn-outline btn-sm" id="inbox-next" type="button">下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 收件人明细弹窗 -->
+<div class="modal-mask" id="detail-modal">
+  <div class="modal" style="max-width:620px">
+    <h3 id="detail-title">收件与阅读明细</h3>
+    <div class="table-wrap" style="max-height:420px;overflow:auto">
+      <table>
+        <thead><tr><th>用户</th><th>登录账号</th><th>角色</th><th>阅读状态</th><th>阅读时间</th></tr></thead>
+        <tbody id="detail-tbody"><tr><td colspan="5" class="empty">加载中...</td></tr></tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="detail-close">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const SIZE = 10;
+  const state = { recPage: 1, recTotalPages: 1, inboxPage: 1, inboxTotalPages: 1, templates: [] };
+  const ROLE_TEXT = { ADMIN: '管理员', TEACHER: '教师', STUDENT: '学生', ALL: '全体用户' };
+
+  async function loadStats() {
+    try {
+      const s = await Edu.api('/api/admin/notice/stats');
+      document.getElementById('stat-total').textContent = s.totalNotifications ?? 0;
+      document.getElementById('stat-delivered').textContent = s.delivered ?? 0;
+      document.getElementById('stat-read').textContent = s.read ?? 0;
+      document.getElementById('stat-unread').textContent = s.unread ?? 0;
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadTemplates() {
+    try {
+      state.templates = await Edu.api('/api/admin/template/all');
+      const sel = document.getElementById('tpl-select');
+      sel.innerHTML = '<option value="">不使用模板，直接填写内容</option>'
+        + state.templates.map(t => `<option value="${t.templateId}">${Edu.escapeHtml(t.templateName)}（${Edu.escapeHtml(t.templateCode)}）</option>`).join('');
+      const users = await Edu.api('/api/admin/account/users?size=100');
+      document.getElementById('target-user').innerHTML = (users.items || [])
+        .map(u => `<option value="${u.userId}">${Edu.escapeHtml(u.realName)}（${Edu.escapeHtml(u.username)} · ${Edu.escapeHtml(u.roleName)}）</option>`).join('');
+    } catch (e) { Edu.alertBox('publish-alert', e.message); }
+  }
+
+  function currentTemplate() {
+    const id = Number(document.getElementById('tpl-select').value);
+    return state.templates.find(t => t.templateId === id) || null;
+  }
+
+  function renderTemplateVars() {
+    const tpl = currentTemplate();
+    const box = document.getElementById('tpl-vars');
+    if (!tpl) {
+      box.innerHTML = '';
+      document.getElementById('notice-title').value = '';
+      document.getElementById('notice-content').value = '';
+      return;
+    }
+    const vars = [...new Set([...tpl.titleTemplate.matchAll(/\$\{([^}]+)\}/g),
+                              ...tpl.contentTemplate.matchAll(/\$\{([^}]+)\}/g)].map(m => m[1]))];
+    box.innerHTML = vars.length
+      ? `<div class="var-grid">${vars.map(v => `
+          <div class="var-box"><label for="var-${Edu.escapeHtml(v)}">${Edu.escapeHtml(v)}</label>
+          <input id="var-${Edu.escapeHtml(v)}" data-var="${Edu.escapeHtml(v)}" placeholder="填写 ${Edu.escapeHtml(v)}"></div>`).join('')}</div>`
+      : '<div class="hint-line">该模板无变量，已直接填充标题与内容。</div>';
+    applyTemplate();
+  }
+
+  function applyTemplate() {
+    const tpl = currentTemplate();
+    if (!tpl) return;
+    const values = {};
+    document.querySelectorAll('#tpl-vars input[data-var]').forEach(inp => {
+      values[inp.dataset.var] = inp.value.trim();
+    });
+    const replace = text => text.replace(/\$\{([^}]+)\}/g, (m, k) => values[k] || m);
+    document.getElementById('notice-title').value = replace(tpl.titleTemplate);
+    document.getElementById('notice-content').value = replace(tpl.contentTemplate);
+  }
+
+  document.getElementById('tpl-vars').addEventListener('input', applyTemplate);
+  document.getElementById('tpl-select').addEventListener('change', renderTemplateVars);
+  document.getElementById('target-mode').addEventListener('change', e => {
+    const byUser = e.target.value === 'user';
+    document.getElementById('role-wrap').style.display = byUser ? 'none' : '';
+    document.getElementById('user-wrap').style.display = byUser ? '' : 'none';
+  });
+
+  document.getElementById('publish-reset').addEventListener('click', () => {
+    document.getElementById('tpl-select').value = '';
+    renderTemplateVars();
+    document.getElementById('notice-jump').value = '';
+    Edu.clearAlert('publish-alert');
+  });
+
+  document.getElementById('publish-submit').addEventListener('click', async () => {
+    Edu.clearAlert('publish-alert');
+    const mode = document.getElementById('target-mode').value;
+    const body = {
+      templateId: Number(document.getElementById('tpl-select').value) || null,
+      title: document.getElementById('notice-title').value.trim(),
+      content: document.getElementById('notice-content').value.trim(),
+      targetRole: mode === 'role' ? document.getElementById('target-role').value : null,
+      targetUserId: mode === 'user' ? Number(document.getElementById('target-user').value) || null : null,
+      jumpUrl: document.getElementById('notice-jump').value.trim()
+    };
+    try {
+      const res = await Edu.api('/api/admin/notice/publish', { method: 'POST', body });
+      Edu.toast(`通知已发布，送达 ${res.deliveredCount} 人`, true);
+      document.getElementById('publish-reset').click();
+      await Promise.all([loadStats(), loadRecords()]);
+    } catch (e) { Edu.alertBox('publish-alert', e.message); }
+  });
+
+  async function loadRecords() {
+    Edu.clearAlert('rec-alert');
+    const targetRole = document.getElementById('rec-role').value;
+    const keyword = document.getElementById('rec-keyword').value.trim();
+    const tbody = document.getElementById('rec-tbody');
+    try {
+      const data = await Edu.api(`/api/admin/notice/records?targetRole=${encodeURIComponent(targetRole)}&keyword=${encodeURIComponent(keyword)}&page=${state.recPage}&size=${SIZE}`);
+      state.recTotalPages = Math.max(1, data.totalPages || 0);
+      document.getElementById('rec-page-info').textContent = `共 ${data.total} 条 · 第 ${data.page} / ${state.recTotalPages} 页`;
+      document.getElementById('rec-prev').disabled = state.recPage <= 1;
+      document.getElementById('rec-next').disabled = state.recPage >= state.recTotalPages;
+      if (!data.items.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="empty">暂无发送记录</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.items.map(r => {
+        const target = r.targetUserId
+          ? `指定：${Edu.escapeHtml(r.targetUserName || ('用户#' + r.targetUserId))}`
+          : (ROLE_TEXT[r.targetRole] || r.targetRole || '—');
+        return `<tr>
+          <td>${r.notificationId}</td>
+          <td class="val-cell" title="${Edu.escapeHtml(r.title)}">${Edu.escapeHtml(r.title)}</td>
+          <td>${target}</td>
+          <td>${Edu.escapeHtml(r.senderName)}</td>
+          <td>${Edu.formatTime(r.publishTime)}</td>
+          <td>${r.deliveredCount}</td>
+          <td>${r.readCount}</td>
+          <td>${r.unreadCount}</td>
+          <td><button class="btn btn-outline btn-sm" data-action="detail" data-id="${r.notificationId}" data-title="${Edu.escapeHtml(r.title)}">查看明细</button></td>
+        </tr>`;
+      }).join('');
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="9" class="empty">加载失败</td></tr>`;
+      Edu.alertBox('rec-alert', e.message);
+    }
+  }
+
+  document.getElementById('rec-tbody').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-action="detail"]');
+    if (!btn) return;
+    document.getElementById('detail-title').textContent = '收件与阅读明细 · ' + btn.dataset.title;
+    const tbody = document.getElementById('detail-tbody');
+    tbody.innerHTML = `<tr><td colspan="5" class="empty">加载中...</td></tr>`;
+    try {
+      const list = await Edu.api(`/api/admin/notice/records/${btn.dataset.id}/recipients`);
+      tbody.innerHTML = list.length
+        ? list.map(r => `<tr>
+            <td>${Edu.escapeHtml(r.realName)}</td>
+            <td>${Edu.escapeHtml(r.username)}</td>
+            <td>${Edu.escapeHtml(r.roleName)}</td>
+            <td>${r.isRead ? '<span class="badge badge-green">已读</span>' : '<span class="badge badge-amber">未读</span>'}</td>
+            <td>${r.readAt ? Edu.formatTime(r.readAt) : '—'}</td>
+          </tr>`).join('')
+        : `<tr><td colspan="5" class="empty">暂无收件人</td></tr>`;
+    } catch (err) { Edu.toast(err.message, false); }
+    document.getElementById('detail-modal').classList.add('show');
+  });
+  document.getElementById('detail-close').addEventListener('click', () => {
+    document.getElementById('detail-modal').classList.remove('show');
+  });
+
+  async function loadInbox() {
+    Edu.clearAlert('inbox-alert');
+    const onlyUnread = document.getElementById('inbox-filter').value === 'UNREAD';
+    try {
+      const data = await Edu.api(`/api/notification/inbox?onlyUnread=${onlyUnread}&page=${state.inboxPage}&size=${SIZE}`);
+      state.inboxTotalPages = Math.max(1, data.totalPages || 0);
+      document.getElementById('inbox-page-info').textContent = `共 ${data.total} 条 · 第 ${data.page} / ${state.inboxTotalPages} 页`;
+      document.getElementById('inbox-prev').disabled = state.inboxPage <= 1;
+      document.getElementById('inbox-next').disabled = state.inboxPage >= state.inboxTotalPages;
+      const box = document.getElementById('inbox-list');
+      if (!data.items.length) {
+        box.innerHTML = `<div class="empty">${onlyUnread ? '暂无未读通知' : '暂无通知'}</div>`;
+        return;
+      }
+      box.innerHTML = data.items.map(n => `<div class="notice-item ${n.isRead ? '' : 'unread'}">
+        <div class="notice-head">
+          <div class="notice-title">${n.isRead ? '' : '<span class="badge badge-amber" style="margin-right:6px">未读</span>'}${Edu.escapeHtml(n.title)}</div>
+          <span class="notice-meta" style="margin:0">${Edu.formatTime(n.publishTime)}</span>
+        </div>
+        <div class="notice-meta">发布人：${Edu.escapeHtml(n.senderName)} · ${n.readAt ? '已读于 ' + Edu.formatTime(n.readAt) : '尚未阅读'}</div>
+        <div class="notice-body">${Edu.escapeHtml(n.content)}</div>
+        <div class="notice-actions">
+          ${n.isRead ? '' : `<button class="btn btn-outline btn-sm" data-read="${n.id}" type="button">标为已读</button>`}
+          ${n.jumpUrl ? `<a class="btn btn-outline btn-sm" href="${Edu.escapeHtml(n.jumpUrl)}">查看详情</a>` : ''}
+        </div>
+      </div>`).join('');
+    } catch (e) { Edu.alertBox('inbox-alert', e.message); }
+  }
+
+  document.getElementById('inbox-list').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-read]');
+    if (!btn) return;
+    try {
+      await Edu.api(`/api/notification/read/${btn.dataset.read}`, { method: 'POST' });
+      Edu.toast('已标为已读', true);
+      await loadInbox();
+    } catch (err) { Edu.toast(err.message, false); }
+  });
+  document.getElementById('inbox-readall').addEventListener('click', async () => {
+    try {
+      const res = await Edu.api('/api/notification/read-all', { method: 'POST' });
+      Edu.toast(`已将 ${res.updated} 条通知标为已读`, true);
+      await loadInbox();
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const tab = btn.dataset.tab;
+      document.getElementById('panel-publish').style.display = tab === 'publish' ? '' : 'none';
+      document.getElementById('panel-records').style.display = tab === 'records' ? '' : 'none';
+      document.getElementById('panel-inbox').style.display = tab === 'inbox' ? '' : 'none';
+      if (tab === 'records') await loadRecords();
+      if (tab === 'inbox') await loadInbox();
+    });
+  });
+
+  document.getElementById('rec-search').addEventListener('click', () => { state.recPage = 1; loadRecords(); });
+  document.getElementById('rec-role').addEventListener('change', () => { state.recPage = 1; loadRecords(); });
+  document.getElementById('rec-reset').addEventListener('click', () => {
+    document.getElementById('rec-role').value = '';
+    document.getElementById('rec-keyword').value = '';
+    state.recPage = 1; loadRecords();
+  });
+  document.getElementById('rec-keyword').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { state.recPage = 1; loadRecords(); }
+  });
+  document.getElementById('rec-prev').addEventListener('click', () => {
+    if (state.recPage > 1) { state.recPage--; loadRecords(); }
+  });
+  document.getElementById('rec-next').addEventListener('click', () => {
+    if (state.recPage < state.recTotalPages) { state.recPage++; loadRecords(); }
+  });
+  document.getElementById('inbox-filter').addEventListener('change', () => { state.inboxPage = 1; loadInbox(); });
+  document.getElementById('inbox-prev').addEventListener('click', () => {
+    if (state.inboxPage > 1) { state.inboxPage--; loadInbox(); }
+  });
+  document.getElementById('inbox-next').addEventListener('click', () => {
+    if (state.inboxPage < state.inboxTotalPages) { state.inboxPage++; loadInbox(); }
+  });
+
+  (async function () {
+    const user = await EduLayout.init('notice');
+    if (!user) return;
+    await Promise.all([loadStats(), loadTemplates()]);
+  })();
+</script>
+</body>
+</html>

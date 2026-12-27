@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>消息模板 - 管理员端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+    .pager button { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+    .code-cell { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--green-900); }
+    .val-cell { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+    textarea { min-height: 80px; resize: vertical; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+      <div class="grid-3" style="margin-bottom:18px">
+        <div class="stat blue"><div class="stat-label">模板总数</div><div class="stat-value" id="stat-total">-</div><div class="stat-note">可用消息模板</div></div>
+        <div class="stat green"><div class="stat-label">内置业务模板</div><div class="stat-value" id="stat-builtin">-</div><div class="stat-note">作业/考试/实验自动通知</div></div>
+        <div class="stat amber"><div class="stat-label">自定义模板</div><div class="stat-value" id="stat-custom">-</div><div class="stat-note">管理员自行维护</div></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <input id="tpl-keyword" style="max-width:280px" placeholder="搜索模板编码 / 名称 / 标题模板">
+          <button class="btn btn-primary" id="tpl-search" type="button">查询</button>
+          <button class="btn btn-outline" id="tpl-reset" type="button">重置筛选</button>
+          <button class="btn btn-primary" id="tpl-add" type="button" style="margin-left:auto">新增模板</button>
+        </div>
+        <div id="tpl-alert" class="alert alert-error"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+            <tr>
+              <th>ID</th><th>模板编码</th><th>模板名称</th><th>标题模板</th><th>内容模板</th><th>类型</th><th>操作</th>
+            </tr>
+            </thead>
+            <tbody id="tpl-tbody"><tr><td colspan="7" class="empty">加载中...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span id="tpl-page-info">-</span>
+          <button class="btn btn-outline btn-sm" id="tpl-prev" type="button">上一页</button>
+          <button class="btn btn-outline btn-sm" id="tpl-next" type="button">下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 新增/编辑模板弹窗 -->
+<div class="modal-mask" id="edit-modal">
+  <div class="modal" style="max-width:520px">
+    <h3 id="modal-title">新增消息模板</h3>
+    <p>在标题或内容中使用 <code>${变量名}</code> 作为占位符，发布通知时可自动替换。</p>
+    <div class="form-group">
+      <label for="f-code">模板编码<span class="req">*</span></label>
+      <input id="f-code" placeholder="如 NOTICE_CUSTOM">
+      <div class="form-hint">大写字母开头，2~64 位大写字母、数字或下划线，创建后不可修改</div>
+    </div>
+    <div class="form-group">
+      <label for="f-name">模板名称<span class="req">*</span></label>
+      <input id="f-name" placeholder="如 开学通知">
+    </div>
+    <div class="form-group">
+      <label for="f-title">标题模板<span class="req">*</span></label>
+      <input id="f-title" placeholder="如 新作业：${homeworkTitle}">
+    </div>
+    <div class="form-group">
+      <label for="f-content">内容模板<span class="req">*</span></label>
+      <textarea id="f-content" placeholder="如 ${courseName} 发布了新作业「${homeworkTitle}」"></textarea>
+    </div>
+    <div id="f-vars" class="form-hint"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="edit-cancel">取消</button>
+      <button class="btn btn-primary" type="button" id="edit-confirm">保存模板</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认弹窗 -->
+<div class="modal-mask" id="delete-modal">
+  <div class="modal">
+    <h3>删除消息模板</h3>
+    <p id="delete-text"></p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="delete-cancel">取消</button>
+      <button class="btn btn-danger" type="button" id="delete-confirm">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const SIZE = 20;
+  const BUILT_IN = new Set(['HOMEWORK_PUBLISH', 'HOMEWORK_DEADLINE', 'HOMEWORK_GRADED',
+    'EXAM_START', 'EXAM_SUBMITTED', 'LAB_JUDGED']);
+  const state = { page: 1, totalPages: 1, editId: null, deleteId: null };
+
+  function showVars() {
+    const text = document.getElementById('f-title').value + ' ' + document.getElementById('f-content').value;
+    const vars = [...new Set([...text.matchAll(/\$\{([^}]+)\}/g)].map(m => m[1]))];
+    document.getElementById('f-vars').textContent = vars.length
+      ? '识别到的变量：' + vars.map(v => '${' + v + '}').join('、')
+      : '当前未使用变量，将在发布时固定为相同内容。';
+  }
+
+  async function loadList() {
+    Edu.clearAlert('tpl-alert');
+    const keyword = document.getElementById('tpl-keyword').value.trim();
+    const tbody = document.getElementById('tpl-tbody');
+    try {
+      const data = await Edu.api(`/api/admin/template/list?keyword=${encodeURIComponent(keyword)}&page=${state.page}&size=${SIZE}`);
+      state.totalPages = Math.max(1, data.totalPages || 0);
+      document.getElementById('tpl-page-info').textContent = `共 ${data.total} 条 · 第 ${data.page} / ${state.totalPages} 页`;
+      document.getElementById('tpl-prev').disabled = state.page <= 1;
+      document.getElementById('tpl-next').disabled = state.page >= state.totalPages;
+      if (!data.items.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="empty">暂无消息模板</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.items.map(t => {
+        const isBuiltIn = BUILT_IN.has(t.templateCode);
+        const typeBadge = isBuiltIn
+          ? '<span class="badge badge-blue">内置</span>'
+          : '<span class="badge badge-gray">自定义</span>';
+        const actions = `<div class="actions">
+          <button class="btn btn-outline btn-sm" data-action="edit" data-id="${t.templateId}">编辑</button>
+          ${isBuiltIn ? '' : `<button class="btn btn-danger btn-sm" data-action="delete" data-id="${t.templateId}" data-name="${Edu.escapeHtml(t.templateName)}">删除</button>`}
+        </div>`;
+        return `<tr>
+          <td>${t.templateId}</td>
+          <td class="code-cell">${Edu.escapeHtml(t.templateCode)}</td>
+          <td>${Edu.escapeHtml(t.templateName)}</td>
+          <td class="val-cell" title="${Edu.escapeHtml(t.titleTemplate)}">${Edu.escapeHtml(t.titleTemplate)}</td>
+          <td class="val-cell" title="${Edu.escapeHtml(t.contentTemplate)}">${Edu.escapeHtml(t.contentTemplate)}</td>
+          <td>${typeBadge}</td>
+          <td>${actions}</td>
+        </tr>`;
+      }).join('');
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="7" class="empty">加载失败</td></tr>`;
+      Edu.alertBox('tpl-alert', e.message);
+    }
+  }
+
+  async function loadTotal() {
+    try {
+      const all = await Edu.api('/api/admin/template/all');
+      const builtIn = all.filter(t => BUILT_IN.has(t.templateCode)).length;
+      document.getElementById('stat-total').textContent = all.length;
+      document.getElementById('stat-builtin').textContent = builtIn;
+      document.getElementById('stat-custom').textContent = all.length - builtIn;
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  document.getElementById('tpl-add').addEventListener('click', () => {
+    state.editId = null;
+    document.getElementById('modal-title').textContent = '新增消息模板';
+    document.getElementById('f-code').value = '';
+    document.getElementById('f-code').readOnly = false;
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-title').value = '';
+    document.getElementById('f-content').value = '';
+    showVars();
+    document.getElementById('edit-modal').classList.add('show');
+  });
+
+  document.getElementById('tpl-tbody').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const row = btn.closest('tr');
+    if (btn.dataset.action === 'edit') {
+      state.editId = Number(btn.dataset.id);
+      document.getElementById('modal-title').textContent = '编辑消息模板';
+      document.getElementById('f-code').value = row.children[1].textContent;
+      document.getElementById('f-code').readOnly = true;
+      document.getElementById('f-name').value = row.children[2].textContent;
+      document.getElementById('f-title').value = row.children[3].title || row.children[3].textContent;
+      document.getElementById('f-content').value = row.children[4].title || row.children[4].textContent;
+      showVars();
+      document.getElementById('edit-modal').classList.add('show');
+    } else if (btn.dataset.action === 'delete') {
+      state.deleteId = Number(btn.dataset.id);
+      document.getElementById('delete-text').textContent = `确定要删除模板「${btn.dataset.name}」吗？已发送的历史通知不受影响。`;
+      document.getElementById('delete-modal').classList.add('show');
+    }
+  });
+
+  document.getElementById('f-title').addEventListener('input', showVars);
+  document.getElementById('f-content').addEventListener('input', showVars);
+  document.getElementById('edit-cancel').addEventListener('click', () => {
+    document.getElementById('edit-modal').classList.remove('show');
+    state.editId = null;
+  });
+  document.getElementById('edit-confirm').addEventListener('click', async () => {
+    const body = {
+      templateCode: document.getElementById('f-code').value.trim(),
+      templateName: document.getElementById('f-name').value.trim(),
+      titleTemplate: document.getElementById('f-title').value.trim(),
+      contentTemplate: document.getElementById('f-content').value.trim()
+    };
+    try {
+      if (state.editId) {
+        await Edu.api(`/api/admin/template/${state.editId}`, { method: 'PUT', body });
+      } else {
+        await Edu.api('/api/admin/template', { method: 'POST', body });
+      }
+      document.getElementById('edit-modal').classList.remove('show');
+      state.editId = null;
+      Edu.toast('模板已保存', true);
+      await Promise.all([loadList(), loadTotal()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+  document.getElementById('delete-cancel').addEventListener('click', () => {
+    document.getElementById('delete-modal').classList.remove('show');
+    state.deleteId = null;
+  });
+  document.getElementById('delete-confirm').addEventListener('click', async () => {
+    try {
+      await Edu.api(`/api/admin/template/${state.deleteId}`, { method: 'DELETE' });
+      document.getElementById('delete-modal').classList.remove('show');
+      state.deleteId = null;
+      Edu.toast('模板已删除', true);
+      await Promise.all([loadList(), loadTotal()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  document.getElementById('tpl-search').addEventListener('click', () => { state.page = 1; loadList(); });
+  document.getElementById('tpl-reset').addEventListener('click', () => {
+    document.getElementById('tpl-keyword').value = '';
+    state.page = 1; loadList();
+  });
+  document.getElementById('tpl-keyword').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { state.page = 1; loadList(); }
+  });
+  document.getElementById('tpl-prev').addEventListener('click', () => {
+    if (state.page > 1) { state.page--; loadList(); }
+  });
+  document.getElementById('tpl-next').addEventListener('click', () => {
+    if (state.page < state.totalPages) { state.page++; loadList(); }
+  });
+
+  (async function () {
+    const user = await EduLayout.init('template');
+    if (!user) return;
+    await Promise.all([loadTotal(), loadList()]);
+  })();
+</script>
+</body>
+</html>

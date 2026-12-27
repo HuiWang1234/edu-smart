@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>学生账号维护 - 管理员端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    [hidden] { display: none !important; }
+    .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+    .pager button { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+    .actions { display: flex; gap: 6px; }
+    .modal { max-width: 500px; }
+    .modal-lg { max-width: 660px; }
+    .import-result { max-height: 240px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); margin-top: 12px; }
+    .import-result table { font-size: 12px; }
+    .import-result th, .import-result td { padding: 6px 10px; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+      <div class="grid-4" style="margin-bottom:18px">
+        <div class="stat blue"><div class="stat-label">学生账号总数</div><div class="stat-value" id="stat-total">-</div><div class="stat-note">全校学生档案</div></div>
+        <div class="stat green"><div class="stat-label">已分班</div><div class="stat-value" id="stat-assigned">-</div><div class="stat-note">已关联行政班</div></div>
+        <div class="stat amber"><div class="stat-label">未分班</div><div class="stat-value" id="stat-unassigned">-</div><div class="stat-note">待加入班级</div></div>
+        <div class="stat red"><div class="stat-label">已停用</div><div class="stat-value" id="stat-disabled">-</div><div class="stat-note">不可登录</div></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <input id="s-keyword" style="max-width:230px" placeholder="搜索学号 / 姓名 / 账号 / 班级">
+          <select id="s-class" style="min-width:170px"><option value="ALL">全部班级</option><option value="UNASSIGNED">未分班</option></select>
+          <select id="s-grade" style="min-width:120px"><option value="ALL">全部年级</option></select>
+          <select id="s-status" style="min-width:120px"><option value="ALL">全部状态</option><option value="ACTIVE">正常</option><option value="DISABLED">已停用</option></select>
+          <button class="btn btn-primary" id="s-search" type="button">查询</button>
+          <button class="btn btn-outline" id="s-reset" type="button">重置</button>
+          <button class="btn btn-primary" id="s-add" type="button" style="margin-left:auto">新增学生</button>
+          <button class="btn btn-outline" id="s-import" type="button">批量导入</button>
+          <button class="btn btn-outline" id="s-template" type="button">下载模板</button>
+        </div>
+        <div id="s-alert" class="alert alert-error"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+            <tr><th>学号</th><th>姓名</th><th>登录账号</th><th>性别</th><th>手机号</th><th>年级 / 专业</th><th>所在班级</th><th>账号状态</th><th>操作</th></tr>
+            </thead>
+            <tbody id="s-tbody"><tr><td colspan="9" class="empty">加载中...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span id="s-page-info">-</span>
+          <button class="btn btn-outline btn-sm" id="s-prev" type="button">上一页</button>
+          <button class="btn btn-outline btn-sm" id="s-next" type="button">下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 新增/编辑学生弹窗 -->
+<div class="modal-mask" id="edit-modal">
+  <div class="modal">
+    <h3 id="m-title">新增学生账号</h3>
+    <p id="m-desc">新建账号默认「正常 + 已通过审核」，初始密码取系统参数 default_user_password（默认 123456）。</p>
+    <div class="form-row">
+      <div class="form-group"><label for="m-username">登录账号<span class="req">*</span></label><input id="m-username" maxlength="64" placeholder="3~64 位字母、数字、点、下划线或连字符"></div>
+      <div class="form-group"><label for="m-student-no">学号<span class="req">*</span></label><input id="m-student-no" maxlength="32"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label for="m-name">姓名<span class="req">*</span></label><input id="m-name" maxlength="64"></div>
+      <div class="form-group"><label for="m-gender">性别</label>
+        <select id="m-gender"><option value="">未填写</option><option value="M">男</option><option value="F">女</option><option value="OTHER">其他</option></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label for="m-phone">手机号</label><input id="m-phone" maxlength="20"></div>
+      <div class="form-group"><label for="m-email">邮箱</label><input id="m-email" maxlength="128"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label for="m-grade">年级</label><input id="m-grade" list="grade-list" maxlength="32" placeholder="如 2024级"><datalist id="grade-list"></datalist></div>
+      <div class="form-group"><label for="m-major">专业</label><input id="m-major" list="major-list" maxlength="64" placeholder="如 软件工程"><datalist id="major-list"></datalist></div>
+    </div>
+    <div class="form-group"><label for="m-class">所在班级</label><select id="m-class"><option value="">未分班</option></select></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="m-cancel">取消</button>
+      <button class="btn btn-primary" type="button" id="m-confirm">确认保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量导入弹窗 -->
+<div class="modal-mask" id="import-modal">
+  <div class="modal modal-lg">
+    <h3>批量导入学生账号</h3>
+    <p>上传 UTF-8 编码 CSV（列顺序：学号、姓名、登录账号、性别、手机号、邮箱、年级、专业、班级名称）。性别可填「男/女/其他」或 M/F/OTHER；班级名称须与已有班级一致，留空则未分班。逐行校验，成功后初始密码同默认密码。</p>
+    <div class="form-group">
+      <label for="imp-file">选择 CSV 文件<span class="req">*</span></label>
+      <input id="imp-file" type="file" accept=".csv,text/csv">
+    </div>
+    <div class="modal-actions" style="justify-content:flex-start">
+      <button class="btn btn-primary" type="button" id="imp-submit">开始导入</button>
+      <button class="btn btn-outline" type="button" id="imp-cancel">关闭</button>
+    </div>
+    <div id="imp-summary" class="alert alert-info" style="margin-top:14px;margin-bottom:0"></div>
+    <div id="imp-result-box" class="import-result" hidden>
+      <table><thead><tr><th>行号</th><th>学号</th><th>登录账号</th><th>结果</th></tr></thead><tbody id="imp-tbody"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- 停用/启用与密码重置弹窗 -->
+<div class="modal-mask" id="status-modal">
+  <div class="modal" style="max-width:400px">
+    <h3 id="st-title">变更账号状态</h3>
+    <p id="st-text"></p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="st-cancel">取消</button>
+      <button class="btn btn-primary" type="button" id="st-confirm">确认</button>
+    </div>
+  </div>
+</div>
+<div class="modal-mask" id="pwd-modal">
+  <div class="modal" style="max-width:400px">
+    <h3>重置登录密码</h3>
+    <p id="p-desc"></p>
+    <div class="form-group"><label for="p-new">新密码<span class="req">*</span></label><input id="p-new" type="password" placeholder="6~64 个字符"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="p-cancel">取消</button>
+      <button class="btn btn-primary" type="button" id="p-confirm">确认重置</button>
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const SIZE = 10;
+  const state = { page: 1, totalPages: 1, editId: null, statusUserId: null, statusValue: null, pwdUserId: null };
+  let classes = [];
+
+  async function loadStats() {
+    try {
+      const s = await Edu.api('/api/admin/student/stats');
+      document.getElementById('stat-total').textContent = s.totalStudents ?? 0;
+      document.getElementById('stat-assigned').textContent = s.assignedStudents ?? 0;
+      document.getElementById('stat-unassigned').textContent = s.unassignedStudents ?? 0;
+      document.getElementById('stat-disabled').textContent = s.disabledStudents ?? 0;
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadClasses() {
+    try {
+      classes = await Edu.api('/api/admin/student/classes');
+      const classOptions = '<option value="">未分班</option>' +
+        classes.map(c => `<option value="${c.classId}">${Edu.escapeHtml(c.className)}（${Edu.escapeHtml(c.grade)} · ${Edu.escapeHtml(c.major)}）</option>`).join('');
+      document.getElementById('m-class').innerHTML = classOptions;
+      const filterOptions = '<option value="ALL">全部班级</option><option value="UNASSIGNED">未分班</option>' +
+        classes.map(c => `<option value="${c.classId}">${Edu.escapeHtml(c.className)}</option>`).join('');
+      const prev = document.getElementById('s-class').value;
+      document.getElementById('s-class').innerHTML = filterOptions;
+      document.getElementById('s-class').value = prev || 'ALL';
+      const grades = [...new Set(classes.map(c => c.grade).filter(Boolean))].sort().reverse();
+      const majors = [...new Set(classes.map(c => c.major).filter(Boolean))].sort();
+      const prevGrade = document.getElementById('s-grade').value;
+      document.getElementById('s-grade').innerHTML = '<option value="ALL">全部年级</option>' +
+        grades.map(g => `<option value="${Edu.escapeHtml(g)}">${Edu.escapeHtml(g)}</option>`).join('');
+      document.getElementById('s-grade').value = prevGrade || 'ALL';
+      document.getElementById('grade-list').innerHTML = grades.map(g => `<option value="${Edu.escapeHtml(g)}">`).join('');
+      document.getElementById('major-list').innerHTML = majors.map(m => `<option value="${Edu.escapeHtml(m)}">`).join('');
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadList() {
+    Edu.clearAlert('s-alert');
+    const params = new URLSearchParams({
+      keyword: document.getElementById('s-keyword').value.trim(),
+      classId: document.getElementById('s-class').value,
+      grade: document.getElementById('s-grade').value,
+      status: document.getElementById('s-status').value,
+      page: state.page, size: SIZE
+    });
+    const tbody = document.getElementById('s-tbody');
+    try {
+      const data = await Edu.api('/api/admin/student/list?' + params.toString());
+      state.totalPages = Math.max(1, data.totalPages || 1);
+      document.getElementById('s-page-info').textContent = `共 ${data.total} 条 · 第 ${data.page} / ${state.totalPages} 页`;
+      document.getElementById('s-prev').disabled = state.page <= 1;
+      document.getElementById('s-next').disabled = state.page >= state.totalPages;
+      if (!data.items.length) { tbody.innerHTML = '<tr><td colspan="9" class="empty">暂无符合条件的学生账号</td></tr>'; return; }
+      const genderText = g => g === 'M' ? '男' : (g === 'F' ? '女' : (g === 'OTHER' ? '其他' : '—'));
+      tbody.innerHTML = data.items.map(s => `<tr>
+        <td><strong>${Edu.escapeHtml(s.studentNo)}</strong></td>
+        <td>${Edu.escapeHtml(s.realName)}</td>
+        <td>${Edu.escapeHtml(s.username)}</td>
+        <td>${genderText(s.gender)}</td>
+        <td>${Edu.escapeHtml(s.phone)}</td>
+        <td>${Edu.escapeHtml(s.grade || '—')} / ${Edu.escapeHtml(s.major || '—')}</td>
+        <td>${s.className ? `<span class="badge badge-blue">${Edu.escapeHtml(s.className)}</span>` : '<span class="badge badge-amber">未分班</span>'}</td>
+        <td>${Edu.statusBadge(s.status)}</td>
+        <td><div class="actions">
+          <button class="btn btn-outline btn-sm" data-action="edit" data-id="${s.userId}">编辑 / 调班</button>
+          <button class="btn btn-outline btn-sm" data-action="status" data-id="${s.userId}" data-name="${Edu.escapeHtml(s.realName)}" data-status="${Edu.escapeHtml(s.status)}">${s.status === 'ACTIVE' ? '停用' : '启用'}</button>
+          <button class="btn btn-outline btn-sm" data-action="pwd" data-id="${s.userId}" data-name="${Edu.escapeHtml(s.realName)}">重置密码</button>
+        </div></td>
+      </tr>`).join('');
+    } catch (e) {
+      tbody.innerHTML = '<tr><td colspan="9" class="empty">加载失败</td></tr>';
+      Edu.alertBox('s-alert', e.message);
+    }
+  }
+
+  function fillForm(s) {
+    document.getElementById('m-username').value = s.username || '';
+    document.getElementById('m-student-no').value = s.studentNo || '';
+    document.getElementById('m-name').value = s.realName || '';
+    document.getElementById('m-gender').value = s.gender || '';
+    document.getElementById('m-phone').value = s.phone || '';
+    document.getElementById('m-email').value = s.email || '';
+    document.getElementById('m-grade').value = s.grade || '';
+    document.getElementById('m-major').value = s.major || '';
+    document.getElementById('m-class').value = s.classId ? String(s.classId) : '';
+  }
+
+  document.getElementById('s-add').addEventListener('click', () => {
+    state.editId = null;
+    document.getElementById('m-title').textContent = '新增学生账号';
+    document.getElementById('m-desc').textContent = '新建账号默认「正常 + 已通过审核」，初始密码取系统参数 default_user_password（默认 123456）。';
+    document.getElementById('m-username').readOnly = false;
+    fillForm({});
+    document.getElementById('edit-modal').classList.add('show');
+  });
+  document.getElementById('m-cancel').addEventListener('click', () => document.getElementById('edit-modal').classList.remove('show'));
+  document.getElementById('m-confirm').addEventListener('click', async () => {
+    const body = {
+      username: document.getElementById('m-username').value.trim(),
+      studentNo: document.getElementById('m-student-no').value.trim(),
+      realName: document.getElementById('m-name').value.trim(),
+      gender: document.getElementById('m-gender').value || null,
+      phone: document.getElementById('m-phone').value.trim() || null,
+      email: document.getElementById('m-email').value.trim() || null,
+      grade: document.getElementById('m-grade').value.trim() || null,
+      major: document.getElementById('m-major').value.trim() || null,
+      classId: document.getElementById('m-class').value ? Number(document.getElementById('m-class').value) : null
+    };
+    try {
+      if (state.editId) {
+        await Edu.api(`/api/admin/student/${state.editId}`, { method: 'PUT', body });
+        Edu.toast('学生档案已保存', true);
+      } else {
+        await Edu.api('/api/admin/student', { method: 'POST', body });
+        Edu.toast('学生账号已创建', true);
+      }
+      document.getElementById('edit-modal').classList.remove('show');
+      await Promise.all([loadList(), loadStats()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  document.getElementById('s-tbody').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    if (btn.dataset.action === 'edit') {
+      try {
+        const item = await Edu.api(`/api/admin/student/${id}`);
+        state.editId = id;
+        document.getElementById('m-title').textContent = '编辑学生档案 / 调班';
+        document.getElementById('m-desc').textContent = '可修改学号、姓名与班级归属；选择「未分班」即移出原班级。密码请通过「重置密码」单独修改。';
+        fillForm(item);
+        document.getElementById('m-username').readOnly = false;
+        document.getElementById('edit-modal').classList.add('show');
+      } catch (err) { Edu.toast(err.message, false); }
+    } else if (btn.dataset.action === 'status') {
+      const next = btn.dataset.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+      state.statusUserId = id; state.statusValue = next;
+      document.getElementById('st-title').textContent = next === 'DISABLED' ? '停用学生账号' : '启用学生账号';
+      document.getElementById('st-text').textContent = next === 'DISABLED'
+        ? `确定停用「${btn.dataset.name}」吗？停用后其在线会话立即失效，账号与学习记录保留。`
+        : `确定启用「${btn.dataset.name}」吗？`;
+      document.getElementById('status-modal').classList.add('show');
+    } else if (btn.dataset.action === 'pwd') {
+      state.pwdUserId = id;
+      document.getElementById('p-desc').textContent = `为「${btn.dataset.name}」设置新登录密码（6~64 个字符）。`;
+      document.getElementById('p-new').value = '';
+      document.getElementById('pwd-modal').classList.add('show');
+    }
+  });
+
+  document.getElementById('st-cancel').addEventListener('click', () => document.getElementById('status-modal').classList.remove('show'));
+  document.getElementById('st-confirm').addEventListener('click', async () => {
+    try {
+      await Edu.api('/api/admin/account/status', { method: 'POST', body: { userId: state.statusUserId, status: state.statusValue } });
+      document.getElementById('status-modal').classList.remove('show');
+      Edu.toast('账号状态已更新', true);
+      await Promise.all([loadList(), loadStats()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+  document.getElementById('p-cancel').addEventListener('click', () => document.getElementById('pwd-modal').classList.remove('show'));
+  document.getElementById('p-confirm').addEventListener('click', async () => {
+    try {
+      await Edu.api('/api/admin/account/reset-password', { method: 'POST', body: { userId: state.pwdUserId, newPassword: document.getElementById('p-new').value } });
+      document.getElementById('pwd-modal').classList.remove('show');
+      Edu.toast('密码已重置', true);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  // 批量导入
+  document.getElementById('s-import').addEventListener('click', () => {
+    document.getElementById('imp-file').value = '';
+    document.getElementById('imp-summary').className = 'alert';
+    document.getElementById('imp-result-box').hidden = true;
+    document.getElementById('import-modal').classList.add('show');
+  });
+  document.getElementById('imp-cancel').addEventListener('click', () => document.getElementById('import-modal').classList.remove('show'));
+  document.getElementById('s-template').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = '/api/admin/student/template';
+    a.download = '';
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  document.getElementById('imp-submit').addEventListener('click', async () => {
+    const file = document.getElementById('imp-file').files[0];
+    if (!file) { Edu.toast('请先选择 CSV 文件', false); return; }
+    try {
+      const csvText = await file.text();
+      const data = await Edu.api('/api/admin/student/import', { method: 'POST', body: { csvText } });
+      Edu.alertBox('imp-summary', `导入完成：共 ${data.total} 条，成功 ${data.success} 条，失败 ${data.fail} 条`, 'info');
+      document.getElementById('imp-tbody').innerHTML = (data.rows || []).map(r => `<tr>
+        <td>${r.line}</td><td>${Edu.escapeHtml(r.studentNo)}</td><td>${Edu.escapeHtml(r.username)}</td>
+        <td>${r.ok ? '<span class="badge badge-green">成功</span>' : `<span class="badge badge-red">${Edu.escapeHtml(r.message)}</span>`}</td>
+      </tr>`).join('');
+      document.getElementById('imp-result-box').hidden = false;
+      await Promise.all([loadList(), loadStats()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  document.getElementById('s-search').addEventListener('click', () => { state.page = 1; loadList(); });
+  document.getElementById('s-reset').addEventListener('click', () => {
+    ['s-keyword', 's-class', 's-grade', 's-status'].forEach(id => { document.getElementById(id).value = id === 's-keyword' ? '' : 'ALL'; });
+    state.page = 1; loadList();
+  });
+  document.getElementById('s-keyword').addEventListener('keydown', e => { if (e.key === 'Enter') { state.page = 1; loadList(); } });
+  ['s-class', 's-grade', 's-status'].forEach(id => document.getElementById(id).addEventListener('change', () => { state.page = 1; loadList(); }));
+  document.getElementById('s-prev').addEventListener('click', () => { if (state.page > 1) { state.page--; loadList(); } });
+  document.getElementById('s-next').addEventListener('click', () => { if (state.page < state.totalPages) { state.page++; loadList(); } });
+
+  (async function () {
+    const user = await EduLayout.init('student');
+    if (!user) return;
+    await Promise.all([loadClasses(), loadStats(), loadList()]);
+  })();
+</script>
+</body>
+</html>
