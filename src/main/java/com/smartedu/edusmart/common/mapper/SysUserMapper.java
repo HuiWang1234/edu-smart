@@ -99,4 +99,17 @@ public interface SysUserMapper {
     int updateAuditStatus(@Param("userId") Long userId,
                           @Param("auditStatus") String auditStatus,
                           @Param("auditRemark") String auditRemark);
+
+    /** 可接收通知的有效用户（ACTIVE + APPROVED）；roleCode 为 ALL 时返回全部 */
+    @Select("""
+            <script>
+            SELECT u.user_id FROM sys_user u JOIN sys_role r ON u.role_id = r.role_id
+            WHERE u.status = 'ACTIVE'::enum_user_status
+              AND u.audit_status = 'APPROVED'::enum_audit_status
+            <if test="roleCode != null and roleCode != '' and roleCode != 'ALL'">
+              AND r.role_code = #{roleCode}::enum_role_code
+            </if>
+            </script>
+            """)
+    List<Long> listActiveUserIdsByRole(String roleCode);
 }

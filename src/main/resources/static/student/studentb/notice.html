@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>消息中心 - 学生端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+    .pager button { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+    .notice-item { border: 1px solid var(--border); border-radius: 5px; padding: 14px 16px; margin-bottom: 10px; background: #fff; }
+    .notice-item.unread { border-left: 3px solid var(--green-800); background: #FAFCFA; }
+    .notice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .notice-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .notice-meta { font-size: 11.5px; color: var(--muted); margin: 5px 0 8px; }
+    .notice-body { font-size: 13px; color: var(--text); line-height: 1.7; white-space: pre-wrap; }
+    .notice-actions { margin-top: 10px; display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+      <div class="grid-3" style="margin-bottom:18px">
+        <div class="stat amber"><div class="stat-label">未读通知</div><div class="stat-value" id="stat-unread">-</div><div class="stat-note">待查阅消息</div></div>
+        <div class="stat green"><div class="stat-label">已读通知</div><div class="stat-value" id="stat-read">-</div><div class="stat-note">已确认阅读</div></div>
+        <div class="stat blue"><div class="stat-label">收件总数</div><div class="stat-value" id="stat-total">-</div><div class="stat-note">全部站内通知</div></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <select id="inbox-filter">
+            <option value="ALL">全部通知</option>
+            <option value="UNREAD">仅未读</option>
+          </select>
+          <button class="btn btn-outline" id="inbox-readall" type="button">全部标为已读</button>
+        </div>
+        <div id="inbox-alert" class="alert alert-error"></div>
+        <div id="inbox-list"><div class="empty">加载中...</div></div>
+        <div class="pager">
+          <span id="inbox-page-info">-</span>
+          <button class="btn btn-outline btn-sm" id="inbox-prev" type="button">上一页</button>
+          <button class="btn btn-outline btn-sm" id="inbox-next" type="button">下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const SIZE = 10;
+  const state = { page: 1, totalPages: 1 };
+
+  async function loadStats() {
+    try {
+      const all = await Edu.api('/api/notification/inbox?page=1&size=1');
+      const unread = await Edu.api('/api/notification/inbox?onlyUnread=true&page=1&size=1');
+      const total = Number(all.total || 0);
+      const u = Number(unread.total || 0);
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-unread').textContent = u;
+      document.getElementById('stat-read').textContent = Math.max(0, total - u);
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadList() {
+    Edu.clearAlert('inbox-alert');
+    const onlyUnread = document.getElementById('inbox-filter').value === 'UNREAD';
+    try {
+      const data = await Edu.api(`/api/notification/inbox?onlyUnread=${onlyUnread}&page=${state.page}&size=${SIZE}`);
+      state.totalPages = Math.max(1, data.totalPages || 0);
+      document.getElementById('inbox-page-info').textContent = `共 ${data.total} 条 · 第 ${data.page} / ${state.totalPages} 页`;
+      document.getElementById('inbox-prev').disabled = state.page <= 1;
+      document.getElementById('inbox-next').disabled = state.page >= state.totalPages;
+      const box = document.getElementById('inbox-list');
+      if (!data.items.length) {
+        box.innerHTML = `<div class="empty">${onlyUnread ? '暂无未读通知' : '暂无站内通知'}</div>`;
+        return;
+      }
+      box.innerHTML = data.items.map(n => `<div class="notice-item ${n.isRead ? '' : 'unread'}">
+        <div class="notice-head">
+          <div class="notice-title">${n.isRead ? '' : '<span class="badge badge-amber" style="margin-right:6px">未读</span>'}${Edu.escapeHtml(n.title)}</div>
+          <span class="notice-meta" style="margin:0">${Edu.formatTime(n.publishTime)}</span>
+        </div>
+        <div class="notice-meta">发布人：${Edu.escapeHtml(n.senderName)} · ${n.readAt ? '已读于 ' + Edu.formatTime(n.readAt) : '尚未阅读'}</div>
+        <div class="notice-body">${Edu.escapeHtml(n.content)}</div>
+        <div class="notice-actions">
+          ${n.isRead ? '' : `<button class="btn btn-outline btn-sm" data-read="${n.id}" type="button">标为已读</button>`}
+          ${n.jumpUrl ? `<a class="btn btn-outline btn-sm" href="${Edu.escapeHtml(n.jumpUrl)}">查看详情</a>` : ''}
+        </div>
+      </div>`).join('');
+    } catch (e) { Edu.alertBox('inbox-alert', e.message); }
+  }
+
+  document.getElementById('inbox-list').addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-read]');
+    if (!btn) return;
+    try {
+      await Edu.api(`/api/notification/read/${btn.dataset.read}`, { method: 'POST' });
+      Edu.toast('已标为已读', true);
+      await Promise.all([loadList(), loadStats()]);
+    } catch (err) { Edu.toast(err.message, false); }
+  });
+  document.getElementById('inbox-readall').addEventListener('click', async () => {
+    try {
+      const res = await Edu.api('/api/notification/read-all', { method: 'POST' });
+      Edu.toast(`已将 ${res.updated} 条通知标为已读`, true);
+      await Promise.all([loadList(), loadStats()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+  document.getElementById('inbox-filter').addEventListener('change', () => { state.page = 1; loadList(); });
+  document.getElementById('inbox-prev').addEventListener('click', () => {
+    if (state.page > 1) { state.page--; loadList(); }
+  });
+  document.getElementById('inbox-next').addEventListener('click', () => {
+    if (state.page < state.totalPages) { state.page++; loadList(); }
+  });
+
+  (async function () {
+    const user = await EduLayout.init('notice');
+    if (!user) return;
+    await Promise.all([loadStats(), loadList()]);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>班级与学生管理 - 管理员端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    [hidden] { display: none !important; }
+    .group-block + .group-block { margin-top: 20px; }
+    .group-head {
+      display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding: 9px 14px; background: var(--green-50);
+      border: 1px solid var(--border); border-bottom: 0;
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .group-head strong { color: var(--green-950); font-size: 14px; }
+    .group-head .muted { color: var(--muted); font-size: 11.5px; }
+    .group-block .table-wrap { border: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); }
+    .detail-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+    .detail-bar h2 { margin: 0; font-family: var(--font-serif); font-size: 22px; color: var(--green-950); }
+    .detail-bar .spacer { flex: 1; }
+    .info-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    @media (max-width: 1100px) { .info-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .modal { max-width: 480px; }
+    .sub-count { color: var(--muted); font-size: 12px; margin-left: auto; }
+    .actions { display: flex; gap: 6px; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+      <div class="grid-4" style="margin-bottom:18px">
+        <div class="stat blue"><div class="stat-label">班级总数</div><div class="stat-value" id="stat-classes">-</div><div class="stat-note">全校行政班</div></div>
+        <div class="stat green"><div class="stat-label">在班学生数</div><div class="stat-value" id="stat-students">-</div><div class="stat-note">已关联班级账号</div></div>
+        <div class="stat amber"><div class="stat-label">年级专业分组</div><div class="stat-value" id="stat-groups">-</div><div class="stat-note">按年级与专业归类</div></div>
+        <div class="stat red"><div class="stat-label">未配班主任</div><div class="stat-value" id="stat-no-head">-</div><div class="stat-note">待关联教师账号</div></div>
+      </div>
+
+      <!-- 分组列表视图 -->
+      <div id="list-view">
+        <div class="card">
+          <div class="toolbar">
+            <select id="filter-grade" style="min-width:140px"><option value="ALL">全部年级</option></select>
+            <select id="filter-major" style="min-width:160px"><option value="ALL">全部专业</option></select>
+            <input id="filter-keyword" style="max-width:260px" placeholder="搜索班级 / 班主任 / 专业">
+            <button class="btn btn-primary" id="btn-search" type="button">查询</button>
+            <button class="btn btn-outline" id="btn-reset" type="button">重置</button>
+            <button class="btn btn-primary" id="btn-create" type="button" style="margin-left:auto">创建班级</button>
+          </div>
+          <div id="list-alert" class="alert alert-error"></div>
+          <div id="groups-container"><div class="empty">加载中...</div></div>
+        </div>
+      </div>
+
+      <!-- 班级详情视图 -->
+      <div id="detail-view" hidden>
+        <div class="detail-bar">
+          <button class="btn btn-outline btn-sm" id="btn-back" type="button">← 返回列表</button>
+          <h2 id="detail-title">班级详情</h2>
+          <span class="spacer"></span>
+          <button class="btn btn-outline" id="btn-export" type="button">导出名单 CSV</button>
+          <button class="btn btn-primary" id="btn-add-student" type="button">手动添加学生</button>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">基本信息</h3>
+          <div class="info-list">
+            <div class="info-item"><span class="k">班级名称</span><span class="v" id="d-class-name">—</span></div>
+            <div class="info-item"><span class="k">年级</span><span class="v" id="d-grade">—</span></div>
+            <div class="info-item"><span class="k">专业</span><span class="v" id="d-major">—</span></div>
+            <div class="info-item"><span class="k">班主任</span><span class="v" id="d-head-teacher">—</span></div>
+            <div class="info-item"><span class="k">成立时间</span><span class="v" id="d-founded">—</span></div>
+            <div class="info-item"><span class="k">学生人数</span><span class="v" id="d-student-count">—</span></div>
+            <div class="info-item"><span class="k">创建时间</span><span class="v" id="d-created">—</span></div>
+            <div class="info-item"><span class="k">班级编号</span><span class="v" id="d-class-id">—</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">学生名单<span class="sub-count" id="d-student-total"></span></h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+              <tr><th>学号</th><th>姓名</th><th>登录账号</th><th>性别</th><th>手机号</th><th>邮箱</th><th>账号状态</th><th>操作</th></tr>
+              </thead>
+              <tbody id="d-students"><tr><td colspan="8" class="empty">加载中...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">关联课程<span class="sub-count" id="d-course-total"></span></h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+              <tr><th>课程代码</th><th>课程名称</th><th>授课教师</th><th>课程状态</th></tr>
+              </thead>
+              <tbody id="d-courses"><tr><td colspan="4" class="empty">加载中...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 创建班级弹窗 -->
+<div class="modal-mask" id="create-modal">
+  <div class="modal">
+    <h3>创建班级</h3>
+    <p>选择年级与专业、填写班级名称，并关联已有的教师账号作为班主任。</p>
+    <div class="form-group">
+      <label for="c-name">班级名称<span class="req">*</span></label>
+      <input id="c-name" placeholder="如 软件工程2403班" maxlength="100">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="c-grade">年级<span class="req">*</span></label>
+        <input id="c-grade" list="grade-options" placeholder="选择或输入，如 2024级" maxlength="32">
+        <datalist id="grade-options"></datalist>
+      </div>
+      <div class="form-group">
+        <label for="c-major">专业<span class="req">*</span></label>
+        <input id="c-major" list="major-options" placeholder="选择或输入，如 软件工程" maxlength="64">
+        <datalist id="major-options"></datalist>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="c-teacher">班主任（教师账号）<span class="req">*</span></label>
+        <select id="c-teacher"><option value="">请选择教师账号</option></select>
+      </div>
+      <div class="form-group">
+        <label for="c-founded">成立时间</label>
+        <input id="c-founded" type="date">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="c-cancel">取消</button>
+      <button class="btn btn-primary" type="button" id="c-confirm">确认创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 手动添加学生弹窗 -->
+<div class="modal-mask" id="add-student-modal">
+  <div class="modal">
+    <h3>手动添加学生</h3>
+    <p id="add-student-hint">输入学生学号，按学号关联已存在的学生账号；一个学生仅归属一个班级。</p>
+    <div class="form-group">
+      <label for="s-no">学生学号<span class="req">*</span></label>
+      <input id="s-no" placeholder="如 20240104" maxlength="32">
+      <div class="form-hint">须对应 sys_user 中已审核通过且状态正常的学生账号</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="s-cancel">取消</button>
+      <button class="btn btn-primary" type="button" id="s-confirm">加入班级</button>
+    </div>
+  </div>
+</div>
+
+<!-- 移除学生确认弹窗 -->
+<div class="modal-mask" id="remove-modal">
+  <div class="modal">
+    <h3>移除班级学生</h3>
+    <p id="remove-text"></p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="r-cancel">取消</button>
+      <button class="btn btn-danger" type="button" id="r-confirm">确认移除</button>
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const state = { currentClassId: null, removeUserId: null, removeName: '' };
+
+  async function loadStats() {
+    try {
+      const s = await Edu.api('/api/admin/class/stats');
+      document.getElementById('stat-classes').textContent = s.totalClasses ?? 0;
+      document.getElementById('stat-students').textContent = s.totalStudents ?? 0;
+      document.getElementById('stat-groups').textContent = s.totalGroups ?? 0;
+      document.getElementById('stat-no-head').textContent = s.noHeadTeacher ?? 0;
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadOptions() {
+    try {
+      const o = await Edu.api('/api/admin/class/options');
+      const gradeSel = document.getElementById('filter-grade');
+      const majorSel = document.getElementById('filter-major');
+      const gradeList = document.getElementById('grade-options');
+      const majorList = document.getElementById('major-options');
+      const teacherSel = document.getElementById('c-teacher');
+      const prevGrade = gradeSel.value, prevMajor = majorSel.value;
+
+      gradeSel.innerHTML = '<option value="ALL">全部年级</option>' +
+        (o.grades || []).map(g => `<option value="${Edu.escapeHtml(g)}">${Edu.escapeHtml(g)}</option>`).join('');
+      majorSel.innerHTML = '<option value="ALL">全部专业</option>' +
+        (o.majors || []).map(m => `<option value="${Edu.escapeHtml(m)}">${Edu.escapeHtml(m)}</option>`).join('');
+      gradeSel.value = prevGrade || 'ALL';
+      majorSel.value = prevMajor || 'ALL';
+      gradeList.innerHTML = (o.grades || []).map(g => `<option value="${Edu.escapeHtml(g)}">`).join('');
+      majorList.innerHTML = (o.majors || []).map(m => `<option value="${Edu.escapeHtml(m)}">`).join('');
+      teacherSel.innerHTML = '<option value="">请选择教师账号</option>' +
+        (o.teachers || []).map(t => `<option value="${t.userId}">${Edu.escapeHtml(t.realName)} · ${Edu.escapeHtml(t.username)}</option>`).join('');
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadList() {
+    Edu.clearAlert('list-alert');
+    const box = document.getElementById('groups-container');
+    const params = new URLSearchParams({
+      grade: document.getElementById('filter-grade').value,
+      major: document.getElementById('filter-major').value,
+      keyword: document.getElementById('filter-keyword').value.trim()
+    });
+    try {
+      const groups = await Edu.api('/api/admin/class/list?' + params.toString());
+      if (!groups.length) {
+        box.innerHTML = '<div class="empty">暂无符合条件的班级</div>';
+        return;
+      }
+      box.innerHTML = groups.map(g => {
+        const rows = g.classes.map(c => {
+          const head = c.headTeacherName
+            ? `${Edu.escapeHtml(c.headTeacherName)} <span style="color:var(--muted);font-size:11px">(${Edu.escapeHtml(c.headTeacherUsername)})</span>`
+            : '<span class="badge badge-amber">未关联</span>';
+          return `<tr>
+            <td><strong>${Edu.escapeHtml(c.className)}</strong></td>
+            <td>${head}</td>
+            <td><span class="badge badge-blue">${c.studentCount} 人</span></td>
+            <td>${Edu.escapeHtml(c.foundedAt || '—')}</td>
+            <td><div class="actions">
+              <button class="btn btn-outline btn-sm" data-action="detail" data-id="${c.classId}">查看详情</button>
+              <button class="btn btn-outline btn-sm" data-action="export" data-id="${c.classId}">导出名单</button>
+            </div></td>
+          </tr>`;
+        }).join('');
+        return `<div class="group-block">
+          <div class="group-head">
+            <strong>${Edu.escapeHtml(g.grade)} · ${Edu.escapeHtml(g.major)}</strong>
+            <span class="badge badge-gray">${g.classes.length} 个班级</span>
+            <span class="muted">共 ${g.studentCount} 名学生</span>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>班级名称</th><th>班主任</th><th>学生人数</th><th>成立时间</th><th>操作</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table></div>
+        </div>`;
+      }).join('');
+    } catch (e) {
+      box.innerHTML = '<div class="empty">加载失败</div>';
+      Edu.alertBox('list-alert', e.message);
+    }
+  }
+
+  function genderText(g) {
+    return g === 'M' ? '男' : (g === 'F' ? '女' : (g === 'OTHER' ? '其他' : '—'));
+  }
+
+  async function openDetail(classId) {
+    try {
+      const d = await Edu.api(`/api/admin/class/${classId}/detail`);
+      state.currentClassId = classId;
+      const b = d.basic;
+      document.getElementById('detail-title').textContent = `${b.className} · 班级详情`;
+      document.getElementById('d-class-name').textContent = b.className || '—';
+      document.getElementById('d-grade').textContent = b.grade || '—';
+      document.getElementById('d-major').textContent = b.major || '—';
+      document.getElementById('d-head-teacher').textContent = b.headTeacherName
+        ? `${b.headTeacherName} (${b.headTeacherUsername})` : '未关联';
+      document.getElementById('d-founded').textContent = b.foundedAt || '—';
+      document.getElementById('d-student-count').textContent = `${b.studentCount} 人`;
+      document.getElementById('d-created').textContent = Edu.formatTime(b.createdAt);
+      document.getElementById('d-class-id').textContent = b.classId;
+
+      document.getElementById('d-student-total').textContent = `共 ${d.students.length} 人`;
+      document.getElementById('d-students').innerHTML = d.students.length ? d.students.map(s => `<tr>
+        <td>${Edu.escapeHtml(s.studentNo)}</td>
+        <td><strong>${Edu.escapeHtml(s.realName)}</strong></td>
+        <td>${Edu.escapeHtml(s.username)}</td>
+        <td>${genderText(s.gender)}</td>
+        <td>${Edu.escapeHtml(s.phone)}</td>
+        <td>${Edu.escapeHtml(s.email)}</td>
+        <td>${Edu.statusBadge(s.status)}</td>
+        <td><button class="btn btn-danger btn-sm" data-action="remove" data-id="${s.userId}" data-name="${Edu.escapeHtml(s.realName)}">移除</button></td>
+      </tr>`).join('') : '<tr><td colspan="8" class="empty">暂无学生，点击右上角「手动添加学生」按学号关联</td></tr>';
+
+      const courseText = { PUBLISHED: '已发布', DRAFT: '草稿', CLOSED: '已结课' };
+      document.getElementById('d-course-total').textContent = `共 ${d.courses.length} 门`;
+      document.getElementById('d-courses').innerHTML = d.courses.length ? d.courses.map(c => `<tr>
+        <td>${Edu.escapeHtml(c.courseCode)}</td>
+        <td>${Edu.escapeHtml(c.courseName)}</td>
+        <td>${Edu.escapeHtml(c.teacherName)}</td>
+        <td><span class="badge badge-blue">${courseText[c.status] || Edu.escapeHtml(c.status)}</span></td>
+      </tr>`).join('') : '<tr><td colspan="4" class="empty">该班级暂无关联课程</td></tr>';
+
+      document.getElementById('list-view').hidden = true;
+      document.getElementById('detail-view').hidden = false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  function exportRoster(classId) {
+    const a = document.createElement('a');
+    a.href = `/api/admin/class/${classId}/export`;
+    a.download = '';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // 创建班级
+  document.getElementById('btn-create').addEventListener('click', () => {
+    ['c-name', 'c-grade', 'c-major', 'c-founded'].forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('c-teacher').value = '';
+    document.getElementById('c-founded').valueAsDate = new Date();
+    document.getElementById('create-modal').classList.add('show');
+  });
+  document.getElementById('c-cancel').addEventListener('click', () => document.getElementById('create-modal').classList.remove('show'));
+  document.getElementById('c-confirm').addEventListener('click', async () => {
+    const body = {
+      className: document.getElementById('c-name').value.trim(),
+      grade: document.getElementById('c-grade').value.trim(),
+      major: document.getElementById('c-major').value.trim(),
+      headTeacherId: document.getElementById('c-teacher').value ? Number(document.getElementById('c-teacher').value) : null,
+      foundedAt: document.getElementById('c-founded').value || null
+    };
+    try {
+      const created = await Edu.api('/api/admin/class/create', { method: 'POST', body });
+      document.getElementById('create-modal').classList.remove('show');
+      Edu.toast(`班级「${created.className}」已创建`, true);
+      await Promise.all([loadOptions(), loadStats(), loadList()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  // 分组列表按钮
+  document.getElementById('groups-container').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    if (btn.dataset.action === 'detail') openDetail(id);
+    else if (btn.dataset.action === 'export') exportRoster(id);
+  });
+
+  document.getElementById('btn-search').addEventListener('click', loadList);
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    document.getElementById('filter-grade').value = 'ALL';
+    document.getElementById('filter-major').value = 'ALL';
+    document.getElementById('filter-keyword').value = '';
+    loadList();
+  });
+  document.getElementById('filter-keyword').addEventListener('keydown', e => {
+    if (e.key === 'Enter') loadList();
+  });
+  ['filter-grade', 'filter-major'].forEach(id => {
+    document.getElementById(id).addEventListener('change', loadList);
+  });
+  document.getElementById('btn-back').addEventListener('click', () => {
+    document.getElementById('detail-view').hidden = true;
+    document.getElementById('list-view').hidden = false;
+  });
+  document.getElementById('btn-export').addEventListener('click', () => {
+    if (state.currentClassId) exportRoster(state.currentClassId);
+  });
+
+  // 手动添加学生
+  document.getElementById('btn-add-student').addEventListener('click', () => {
+    document.getElementById('s-no').value = '';
+    document.getElementById('add-student-modal').classList.add('show');
+  });
+  document.getElementById('s-cancel').addEventListener('click', () => document.getElementById('add-student-modal').classList.remove('show'));
+  document.getElementById('s-confirm').addEventListener('click', async () => {
+    const studentNo = document.getElementById('s-no').value.trim();
+    if (!studentNo) { Edu.toast('请输入学生学号', false); return; }
+    try {
+      await Edu.api(`/api/admin/class/${state.currentClassId}/students`, {
+        method: 'POST', body: { studentNo }
+      });
+      document.getElementById('add-student-modal').classList.remove('show');
+      Edu.toast('学生已加入班级', true);
+      await Promise.all([openDetail(state.currentClassId), loadStats(), loadList()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  // 移除学生
+  document.getElementById('d-students').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action="remove"]');
+    if (!btn) return;
+    state.removeUserId = Number(btn.dataset.id);
+    state.removeName = btn.dataset.name || '';
+    document.getElementById('remove-text').textContent = `确定将「${state.removeName}」从本班名单中移除吗？学生账号仍保留，不删除账号与历史学习记录。`;
+    document.getElementById('remove-modal').classList.add('show');
+  });
+  document.getElementById('r-cancel').addEventListener('click', () => document.getElementById('remove-modal').classList.remove('show'));
+  document.getElementById('r-confirm').addEventListener('click', async () => {
+    try {
+      await Edu.api(`/api/admin/class/${state.currentClassId}/students/${state.removeUserId}`, { method: 'DELETE' });
+      document.getElementById('remove-modal').classList.remove('show');
+      Edu.toast('已从班级名单移除', true);
+      await Promise.all([openDetail(state.currentClassId), loadStats(), loadList()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  (async function () {
+    const user = await EduLayout.init('class');
+    if (!user) return;
+    await Promise.all([loadOptions(), loadStats(), loadList()]);
+  })();
+</script>
+</body>
+</html>
