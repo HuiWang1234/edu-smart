@@ -16,6 +16,7 @@ public class NotificationVO {
     private String content;
     private String targetRole;
     private String bizType;
+    private Long bizId;
     private String jumpUrl;
     private OffsetDateTime publishTime;
     private String senderName;

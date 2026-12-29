@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>在线实验与评测 - 学生端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    .lab-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .lab-item { border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 12px; background: var(--surface); box-shadow: var(--shadow); }
+    .lab-item .lt { font-size: 15px; font-weight: 600; color: var(--green-950); }
+    .lab-item .lm { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; gap: 16px; flex-wrap: wrap; }
+    .lab-item .la { margin-top: 12px; display: flex; gap: 8px; }
+    .code-editor { width: 100%; min-height: 360px; font-family: ui-monospace, "SF Mono", Consolas, "Courier New", monospace; font-size: 13px; line-height: 1.6; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); resize: vertical; background: #FBFCFB; color: #1F2937; }
+    .result-header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+    .result-score { font-family: var(--font-serif); font-size: 32px; font-weight: 700; color: var(--green-800); }
+    .result-score.fail { color: #C0564B; }
+    .case-table td.mono, .case-table th.mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+    .compile-box { background: #1F2937; color: #E5E7EB; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; padding: 14px; border-radius: var(--radius); white-space: pre-wrap; margin-bottom: 14px; }
+    .hidden-note { font-size: 11.5px; color: var(--muted); }
+    #lang-select { max-width: 240px; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+
+      <!-- 视图：列表 -->
+      <div id="view-list">
+        <div class="card">
+          <h2 class="card-title">我的实验</h2>
+          <div id="lab-alert" class="alert alert-error"></div>
+          <div id="lab-list"><div class="empty">加载中...</div></div>
+        </div>
+      </div>
+
+      <!-- 视图：详情 + 编辑器 -->
+      <div id="view-detail" style="display:none">
+        <div class="card">
+          <div class="lab-actions">
+            <button class="btn btn-outline btn-sm" id="btn-back-list" type="button">← 返回实验列表</button>
+            <span id="detail-title" style="font-weight:600;font-size:16px;color:var(--green-950)"></span>
+          </div>
+          <div id="detail-meta" style="font-size:12px;color:var(--muted);margin-bottom:12px"></div>
+          <div id="detail-lang-tag" style="margin-bottom:14px"></div>
+          <div id="detail-desc" style="font-size:13px;color:var(--text);line-height:1.8;white-space:pre-wrap;margin-bottom:16px"></div>
+
+          <h3 class="card-title" style="font-size:14px">公开测试用例</h3>
+          <div class="table-wrap">
+            <table class="case-table">
+              <thead><tr><th>用例</th><th>分值</th><th>输入</th><th>期望输出</th></tr></thead>
+              <tbody id="testcase-body"><tr><td colspan="4" class="empty">加载中...</td></tr></tbody>
+            </table>
+          </div>
+
+          <div style="height:18px"></div>
+
+          <h3 class="card-title" style="font-size:14px">代码提交</h3>
+          <div class="form-group">
+            <label>选择编程语言</label>
+            <select id="lang-select">
+              <option value="C">C</option>
+              <option value="CPP">C++</option>
+              <option value="JAVA">Java</option>
+              <option value="PYTHON">Python</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>代码编辑器</label>
+            <textarea class="code-editor" id="code-input" placeholder="在此输入你的代码..."></textarea>
+          </div>
+          <div style="margin-top:12px;display:flex;gap:10px;align-items:center">
+            <button class="btn btn-primary" id="btn-submit" type="button">提交并评测</button>
+            <span class="hidden-note" id="submit-hint"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card-title">历史提交记录</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>#</th><th>状态</th><th>得分</th><th>通过用例</th><th>提交时间</th><th></th></tr></thead>
+              <tbody id="history-body"><tr><td colspan="6" class="empty">加载中...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 视图：评测结果 -->
+      <div id="view-result" style="display:none">
+        <div class="card">
+          <div class="lab-actions">
+            <button class="btn btn-outline btn-sm" id="btn-back-detail" type="button">← 返回实验</button>
+            <span id="result-title" style="font-weight:600;font-size:16px;color:var(--green-950)"></span>
+          </div>
+          <div class="result-header">
+            <div>
+              <div style="font-size:12px;color:var(--muted)">本次得分</div>
+              <div class="result-score" id="result-score">-</div>
+            </div>
+            <div>
+              <div style="font-size:12px;color:var(--muted)">状态</div>
+              <div id="result-status"></div>
+            </div>
+            <div>
+              <div style="font-size:12px;color:var(--muted)">通过用例</div>
+              <div id="result-passed" style="font-weight:600">-</div>
+            </div>
+            <div>
+              <div style="font-size:12px;color:var(--muted)">评测耗时</div>
+              <div id="result-duration" style="font-weight:600">-</div>
+            </div>
+          </div>
+
+          <h3 class="card-title" style="font-size:14px">编译输出</h3>
+          <div class="compile-box" id="result-compile">-</div>
+
+          <h3 class="card-title" style="font-size:14px">用例通过情况</h3>
+          <div class="table-wrap">
+            <table class="case-table">
+              <thead><tr><th>序号</th><th>结果</th><th>错误信息</th></tr></thead>
+              <tbody id="result-cases"><tr><td colspan="3" class="empty">加载中...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const STATUS = {
+    PENDING: ['badge-gray', '待评测'], JUDGING: ['badge-blue', '评测中'],
+    ACCEPTED: ['badge-green', '全部通过'], WRONG_ANSWER: ['badge-red', '未通过'],
+    COMPILE_ERROR: ['badge-red', '编译错误'], RUNTIME_ERROR: ['badge-red', '运行错误'],
+    TIME_LIMIT_EXCEEDED: ['badge-red', '超时'], MEMORY_LIMIT_EXCEEDED: ['badge-red', '超内存']
+  };
+  function statusBadge(s) {
+    const [cls, text] = STATUS[s] || ['badge-gray', s || '—'];
+    return `<span class="badge ${cls}">${text}</span>`;
+  }
+  const LANG = { C: 'C', CPP: 'C++', JAVA: 'Java', PYTHON: 'Python' };
+
+  const state = { currentExperiment: null, detail: null };
+
+  function show(view) {
+    ['list', 'detail', 'result'].forEach(v => {
+      document.getElementById('view-' + v).style.display = (v === view) ? '' : 'none';
+    });
+  }
+
+  async function loadList() {
+    Edu.clearAlert('lab-alert');
+    try {
+      const list = await Edu.api('/api/student/lab/experiments');
+      const box = document.getElementById('lab-list');
+      if (!list.length) { box.innerHTML = '<div class="empty">暂无实验</div>'; return; }
+      box.innerHTML = list.map(e => {
+        const expired = e.deadline && new Date(e.deadline) < new Date();
+        return `<div class="lab-item">
+          <div class="lt">${Edu.escapeHtml(e.title)}</div>
+          <div class="lm">
+            <span>课程：${Edu.escapeHtml(e.courseName || '—')}</span>
+            <span>语言：${LANG[e.language] || e.language || '—'}</span>
+            <span>截止：${Edu.formatTime(e.deadline)} ${expired ? '<span class="badge badge-red">已截止</span>' : ''}</span>
+            <span>满分：${e.maxScore ?? '—'}</span>
+            ${e.submitCount ? `<span>已提交 ${e.submitCount} 次</span>` : ''}
+            ${e.lastStatus ? `<span>状态：${statusBadge(e.lastStatus)}</span>` : ''}
+            ${e.bestScore != null ? `<span>最佳得分：${e.bestScore}</span>` : ''}
+          </div>
+          <div class="la">
+            <button class="btn btn-primary btn-sm" data-enter="${e.experimentId}" type="button">进入实验</button>
+          </div>
+        </div>`;
+      }).join('');
+      box.querySelectorAll('[data-enter]').forEach(el => {
+        el.addEventListener('click', () => openDetail(Number(el.dataset.enter)));
+      });
+    } catch (e) { Edu.alertBox('lab-alert', e.message); }
+  }
+
+  async function openDetail(experimentId) {
+    state.currentExperiment = experimentId;
+    try {
+      const d = await Edu.api(`/api/student/lab/experiment/${experimentId}`);
+      state.detail = d;
+      document.getElementById('detail-title').textContent = d.title;
+      document.getElementById('detail-meta').innerHTML =
+        `课程：${Edu.escapeHtml(d.courseName || '—')} · ` +
+        `时限：${d.timeLimitMs ? d.timeLimitMs + 'ms' : '—'} · 内存：${d.memoryLimitMb ? d.memoryLimitMb + 'MB' : '—'} · ` +
+        `截止：${Edu.formatTime(d.deadline)} · 满分：${d.maxScore ?? '—'}`;
+
+      // 题目语言（显示在题目描述上方）
+      const langTag = document.getElementById('detail-lang-tag');
+      if (d.language) {
+        langTag.innerHTML = `<span class="badge badge-blue">使用语言：${LANG[d.language] || d.language}</span>`;
+      } else {
+        langTag.innerHTML = '<span class="badge badge-gray">未指定语言（默认 C，可在编辑器中切换）</span>';
+      }
+
+      document.getElementById('detail-desc').textContent = d.description || '（无描述）';
+
+      // 语言下拉自动选择：实验指定语言则选中，否则默认 C
+      const langSelect = document.getElementById('lang-select');
+      langSelect.value = d.language && LANG[d.language] ? d.language : 'C';
+
+      const codeInput = document.getElementById('code-input');
+      codeInput.value = d.codeTemplate || '';
+
+      // 渲染公开测试用例（过滤隐藏用例，不展示类型列）
+      const tcBody = document.getElementById('testcase-body');
+      const publicCases = (d.testcases || []).filter(tc => !tc.isHidden);
+      if (!publicCases.length) {
+        tcBody.innerHTML = '<tr><td colspan="4" class="empty">该实验暂无公开测试用例</td></tr>';
+      } else {
+        tcBody.innerHTML = publicCases.map(tc => `<tr>
+          <td>${Edu.escapeHtml(tc.caseName)}</td>
+          <td>${tc.score ?? '—'}</td>
+          <td class="mono">${Edu.escapeHtml(tc.inputData || '—')}</td>
+          <td class="mono">${Edu.escapeHtml(tc.expectedOutput || '—')}</td>
+        </tr>`).join('');
+      }
+      // 渲染历史
+      await loadHistory(experimentId);
+      show('detail');
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadHistory(experimentId) {
+    const body = document.getElementById('history-body');
+    try {
+      const list = await Edu.api(`/api/student/lab/history?experimentId=${experimentId}`);
+      if (!list.length) { body.innerHTML = '<tr><td colspan="6" class="empty">暂无提交记录</td></tr>'; return; }
+      body.innerHTML = list.map(h => `<tr>
+        <td>#${h.submissionId}</td>
+        <td>${statusBadge(h.status)}</td>
+        <td>${h.score ?? '—'}</td>
+        <td>${h.passedCount ?? 0}/${h.totalCount ?? 0}</td>
+        <td>${Edu.formatTime(h.submitTime)}</td>
+        <td><button class="btn btn-outline btn-sm" data-view-sub="${h.submissionId}" type="button">查看结果</button></td>
+      </tr>`).join('');
+      body.querySelectorAll('[data-view-sub]').forEach(el => {
+        el.addEventListener('click', () => viewResult(Number(el.dataset.viewSub)));
+      });
+    } catch (e) { body.innerHTML = `<tr><td colspan="6" class="empty">${Edu.escapeHtml(e.message)}</td></tr>`; }
+  }
+
+  async function viewResult(submissionId) {
+    try {
+      const r = await Edu.api(`/api/student/lab/submission/${submissionId}`);
+      renderResult(r);
+      show('result');
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  function renderResult(r) {
+    document.getElementById('result-title').textContent = r.experimentTitle || ('提交 #' + r.submissionId);
+    const scoreEl = document.getElementById('result-score');
+    scoreEl.textContent = r.score != null ? r.score : '—';
+    scoreEl.classList.toggle('fail', r.status === 'COMPILE_ERROR' || r.status === 'WRONG_ANSWER');
+    document.getElementById('result-status').innerHTML = statusBadge(r.status);
+    document.getElementById('result-passed').textContent = `${r.passedCount ?? 0} / ${r.totalCount ?? 0}`;
+    document.getElementById('result-duration').textContent = r.judgeDurationMs != null ? r.judgeDurationMs + ' ms' : '—';
+    document.getElementById('result-compile').textContent =
+      [r.compileOutput, r.errorMessage].filter(Boolean).join('\n') || '（无编译输出）';
+    const cases = document.getElementById('result-cases');
+    if (!r.results || !r.results.length) {
+      cases.innerHTML = '<tr><td colspan="3" class="empty">无用例结果</td></tr>';
+    } else {
+      cases.innerHTML = r.results.map((c, i) => `<tr>
+        <td>测试用例 ${i + 1}</td>
+        <td>${c.passed ? '<span class="badge badge-green">通过</span>' : '<span class="badge badge-red">未通过</span>'}</td>
+        <td>${c.passed ? '—' : Edu.escapeHtml('测试用例未通过')}</td>
+      </tr>`).join('');
+    }
+  }
+
+  document.getElementById('btn-submit').addEventListener('click', async () => {
+    const code = document.getElementById('code-input').value;
+    if (!code.trim()) { Edu.toast('请先输入代码', false); return; }
+    const language = document.getElementById('lang-select').value;
+    const btn = document.getElementById('btn-submit');
+    btn.disabled = true; btn.textContent = '评测中...';
+    try {
+      const r = await Edu.api('/api/student/lab/submit', {
+        method: 'POST',
+        body: { experimentId: state.currentExperiment, codeText: code, language: language }
+      });
+      Edu.toast('评测完成', true);
+      renderResult(r);
+      show('result');
+      // 刷新历史
+      if (state.currentExperiment) await loadHistory(state.currentExperiment);
+    } catch (e) {
+      Edu.toast(e.message, false);
+    } finally {
+      btn.disabled = false; btn.textContent = '提交并评测';
+    }
+  });
+
+  document.getElementById('btn-back-list').addEventListener('click', () => { show('list'); loadList(); });
+  document.getElementById('btn-back-detail').addEventListener('click', () => {
+    if (state.currentExperiment) openDetail(state.currentExperiment); else show('list');
+  });
+
+  (async function () {
+    const user = await EduLayout.init('lab');
+    if (!user) return;
+    await loadList();
+  })();
+</script>
+</body>
+</html>

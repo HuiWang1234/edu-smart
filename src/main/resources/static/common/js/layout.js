@@ -59,13 +59,13 @@
           { key: 'homework', text: '作业提交', ico: '✎', soon: true }, // A: /student/studenta/homework.html
           { key: 'exam', text: '在线考试', ico: '◷', soon: true },     // A: /student/studenta/exam.html
           { key: 'ai', text: '课程 AI 助教', ico: '✧', soon: true },   // A: /student/studenta/ai.html
-          { key: 'lab', text: '在线实验与评测', ico: '⌘', soon: true }, // B: /student/studentb/lab.html
-          { key: 'kg', text: '知识图谱', ico: '◈', soon: true },       // B: /student/studentb/kg.html
+          { key: 'lab', text: '在线实验与评测', ico: '⌘', href: '/student/studentb/lab.html' }, // B: /student/studentb/lab.html
+          { key: 'kg', text: '知识图谱', ico: '◈', href: '/student/studentb/kg.html' }, // B: /student/studentb/kg.html
           { key: 'notice', text: '消息中心', ico: '✉', href: '/student/studentb/notice.html' } // B
         ]},
         { label: '账户设置', items: [
           { key: 'profile', text: '个人信息', ico: '☰', href: '/common/profile.html' }, // 共用页
-          { key: 'center', text: '个人中心', ico: '◇', soon: true }                      // B: /student/studentb/center.html
+          { key: 'center', text: '个人中心', ico: '◇', href: '/student/studentb/center.html' } // B: /student/studentb/center.html
         ]}
       ]
     }
