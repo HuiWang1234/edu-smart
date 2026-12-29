@@ -23,11 +23,12 @@ public class NotificationController {
     @GetMapping("/inbox")
     public ApiResponse<PageResult<NotificationVO>> inbox(
             @RequestParam(defaultValue = "false") boolean onlyUnread,
+            @RequestParam(required = false) String bizType,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size,
             HttpSession session) {
         UserVO user = SessionContext.requireUser(session);
-        return ApiResponse.ok(notificationService.inbox(user.userId(), onlyUnread, page, size));
+        return ApiResponse.ok(notificationService.inbox(user.userId(), onlyUnread, bizType, page, size));
     }
 
     @GetMapping("/unread-count")

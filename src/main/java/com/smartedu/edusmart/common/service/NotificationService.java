@@ -104,20 +104,21 @@ public class NotificationService {
         return new PublishResult(entity.getNotificationId(), recipients.size());
     }
 
-    public PageResult<NotificationVO> inbox(Long userId, boolean onlyUnread, int page, int size) {
+    public PageResult<NotificationVO> inbox(Long userId, boolean onlyUnread, String bizType, int page, int size) {
         int p = Math.max(page, 1);
         int s = Math.min(Math.max(size, 1), 100);
+        String type = trimToNull(bizType);
         long total = onlyUnread
-                ? userNotificationMapper.countUnread(userId)
-                : userNotificationMapper.countInbox(userId);
+                ? userNotificationMapper.countUnread(userId, type)
+                : userNotificationMapper.countInbox(userId, type);
         List<NotificationVO> items = onlyUnread
-                ? userNotificationMapper.listUnreadInbox(userId, (p - 1) * s, s)
-                : userNotificationMapper.listInbox(userId, (p - 1) * s, s);
+                ? userNotificationMapper.listUnreadInbox(userId, type, (p - 1) * s, s)
+                : userNotificationMapper.listInbox(userId, type, (p - 1) * s, s);
         return PageResult.of(items, total, p, s);
     }
 
     public long unreadCount(Long userId) {
-        return userNotificationMapper.countUnread(userId);
+        return userNotificationMapper.countUnread(userId, null);
     }
 
     public int markRead(Long id, Long userId) {

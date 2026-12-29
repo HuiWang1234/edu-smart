@@ -32,39 +32,67 @@ public interface SysUserNotificationMapper {
     @Delete("DELETE FROM sys_user_notification WHERE id = #{id}")
     int deleteById(Long id);
 
-    /** 收件箱（全部） */
+    /** 收件箱（全部，可按业务类型筛选） */
     @Select("""
+            <script>
             SELECT un.id, un.notification_id, un.user_id, un.is_read, un.read_at,
                    n.title, n.content, n.target_role::TEXT AS target_role,
-                   n.biz_type, n.jump_url, n.publish_time, s.real_name AS sender_name
+                   n.biz_type, n.biz_id, n.jump_url, n.publish_time, s.real_name AS sender_name
             FROM sys_user_notification un
             JOIN sys_notification n ON n.notification_id = un.notification_id
             LEFT JOIN sys_user s ON s.user_id = n.sender_id
             WHERE un.user_id = #{userId}
+            <if test="bizType != null and bizType != ''">
+              AND n.biz_type = #{bizType}
+            </if>
             ORDER BY n.publish_time DESC, un.notification_id DESC
             LIMIT #{size} OFFSET #{offset}
+            </script>
             """)
-    List<NotificationVO> listInbox(Long userId, int offset, int size);
+    List<NotificationVO> listInbox(Long userId, String bizType, int offset, int size);
 
-    /** 收件箱（仅未读） */
+    /** 收件箱（仅未读，可按业务类型筛选） */
     @Select("""
+            <script>
             SELECT un.id, un.notification_id, un.user_id, un.is_read, un.read_at,
                    n.title, n.content, n.target_role::TEXT AS target_role,
-                   n.biz_type, n.jump_url, n.publish_time, s.real_name AS sender_name
+                   n.biz_type, n.biz_id, n.jump_url, n.publish_time, s.real_name AS sender_name
             FROM sys_user_notification un
             JOIN sys_notification n ON n.notification_id = un.notification_id
             LEFT JOIN sys_user s ON s.user_id = n.sender_id
             WHERE un.user_id = #{userId} AND un.is_read = FALSE
+            <if test="bizType != null and bizType != ''">
+              AND n.biz_type = #{bizType}
+            </if>
             ORDER BY n.publish_time DESC, un.notification_id DESC
             LIMIT #{size} OFFSET #{offset}
+            </script>
             """)
-    List<NotificationVO> listUnreadInbox(Long userId, int offset, int size);
+    List<NotificationVO> listUnreadInbox(Long userId, String bizType, int offset, int size);
 
-    @Select("SELECT COUNT(*) FROM sys_user_notification WHERE user_id = #{userId}")
-    long countInbox(Long userId);
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM sys_user_notification un
+            JOIN sys_notification n ON n.notification_id = un.notification_id
+            WHERE un.user_id = #{userId}
+            <if test="bizType != null and bizType != ''">
+              AND n.biz_type = #{bizType}
+            </if>
+            </script>
+            """)
+    long countInbox(Long userId, String bizType);
 
-    @Select("SELECT COUNT(*) FROM sys_user_notification WHERE user_id = #{userId} AND is_read = FALSE")
-    long countUnread(Long userId);
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM sys_user_notification un
+            JOIN sys_notification n ON n.notification_id = un.notification_id
+            WHERE un.user_id = #{userId} AND un.is_read = FALSE
+            <if test="bizType != null and bizType != ''">
+              AND n.biz_type = #{bizType}
+            </if>
+            </script>
+            """)
+    long countUnread(Long userId, String bizType);
 
     @Select("SELECT COUNT(*) FROM sys_user_notification")
     long countAllDelivered();
