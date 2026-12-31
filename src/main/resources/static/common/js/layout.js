@@ -22,26 +22,24 @@
       ]
     },
     TEACHER: {
-      home: '/teacher/home.html',
+      home: '/teacher/teacherb/home.html',
       groups: [
         { label: '工作台', items: [
-          { key: 'home', text: '个人主页', ico: '⌂', href: '/teacher/home.html' }
+          { key: 'home', text: '个人主页', ico: '⌂', href: '/teacher/teacherb/home.html' }
         ]},
-        /* 教师端 A（/teacher/teachera/）：course / homework / qb */
-        /* 教师端 B（/teacher/teacherb/）：exam / lab / kg */
-        /* 教师端 C（/teacher/teacherc/）：class / import / notice */
+        /* 当前教师端页面实现统一归于 /teacher/teacherb/ */
         { label: '教学业务', items: [
           { key: 'class', text: '班级与业务管理', ico: '▦', soon: true },
           { key: 'course', text: '课程管理', ico: '▤', soon: true },
-          { key: 'homework', text: '作业管理', ico: '✎', href: '/teacher/workspace.html?tab=homeworks' },
+          { key: 'homework', text: '作业管理', ico: '✎', href: '/teacher/teacherb/workspace.html?tab=homeworks' },
           { key: 'qb', text: '题型题库', ico: '▦', soon: true },
-          { key: 'exam', text: '考试管理', ico: '◷', href: '/teacher/workspace.html?tab=exams' },
-          { key: 'lab', text: '实验管理', ico: '⌘', href: '/teacher/workspace.html?tab=labs' },
-          { key: 'kg', text: '知识图谱编辑', ico: '✧', href: '/teacher/workspace.html?tab=knowledge' },
-          { key: 'import', text: '学生账号导入', ico: '⇪', soon: true },  // C: /teacher/teacherc/import.html
-          { key: 'course', text: '课程管理', ico: '▤', soon: true },      // A: /teacher/teachera/course.html
-          { key: 'qb', text: '题型题库', ico: '▦', soon: true },          // A: /teacher/teachera/qb.html
-          { key: 'notice', text: '消息中心', ico: '✉', href: '/teacher/teacherc/notice.html' } // C
+          { key: 'exam', text: '考试管理', ico: '◷', href: '/teacher/teacherb/workspace.html?tab=exams' },
+          { key: 'lab', text: '实验管理', ico: '⌘', href: '/teacher/teacherb/workspace.html?tab=labs' },
+          { key: 'kg', text: '知识图谱编辑', ico: '✧', href: '/teacher/teacherb/workspace.html?tab=knowledge' },
+          { key: 'import', text: '学生账号导入', ico: '⇪', soon: true },
+          { key: 'course', text: '课程管理', ico: '▤', soon: true },
+          { key: 'qb', text: '题型题库', ico: '▦', soon: true },
+          { key: 'notice', text: '消息中心', ico: '✉', href: '/teacher/teacherb/notice.html' }
         ]},
         { label: '账户设置', items: [
           { key: 'profile', text: '个人信息', ico: '☰', href: '/common/profile.html' }
@@ -138,7 +136,7 @@
     document.getElementById('logout-btn').addEventListener('click', Edu.logout);
     const noticeUrls = {
       ADMIN: '/admin/notice.html',
-      TEACHER: '/teacher/teacherc/notice.html',
+      TEACHER: '/teacher/teacherb/notice.html',
       STUDENT: '/student/studentb/notice.html'
     };
     document.getElementById('notice-btn').addEventListener('click', () => {

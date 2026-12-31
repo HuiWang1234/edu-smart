@@ -126,7 +126,7 @@ BEGIN
       WHERE sender_id=v_student AND target_user_id=v_teacher AND biz_type='EXAM_SUBMITTED' AND biz_id=v_exam_past LIMIT 1;
     IF v_notice IS NULL THEN
       INSERT INTO sys_notification(sender_id,title,content,target_user_id,biz_type,biz_id,jump_url)
-        VALUES(v_student,'收到考试交卷：演示考试（已结束）','演示学生已提交「演示考试（已结束）」。',v_teacher,'EXAM_SUBMITTED',v_exam_past,'/teacher/workspace.html?tab=exams')
+        VALUES(v_student,'收到考试交卷：演示考试（已结束）','演示学生已提交「演示考试（已结束）」。',v_teacher,'EXAM_SUBMITTED',v_exam_past,'/teacher/teacherb/workspace.html?tab=exams')
         RETURNING notification_id INTO v_notice;
       INSERT INTO sys_user_notification(notification_id,user_id) VALUES(v_notice,v_teacher) ON CONFLICT(notification_id,user_id) DO NOTHING;
     END IF;

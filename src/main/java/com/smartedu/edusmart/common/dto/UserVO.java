@@ -30,7 +30,7 @@ public record UserVO(
         }
         return switch (roleCode) {
             case "ADMIN" -> "/admin/home.html";
-            case "TEACHER" -> "/teacher/home.html";
+            case "TEACHER" -> "/teacher/teacherb/home.html";
             case "STUDENT" -> "/student/home.html";
             default -> "/login.html";
         };
