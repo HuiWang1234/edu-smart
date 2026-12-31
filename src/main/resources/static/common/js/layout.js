@@ -9,11 +9,12 @@
         ]},
         { label: '业务管理', items: [
           { key: 'audit', text: '用户审核', ico: '✓', href: '/admin/audit.html' },
-          { key: 'user', text: '用户与角色管理', ico: '◈', soon: true },
-          { key: 'loginlog', text: '账号与登录记录', ico: '▤', soon: true },
-          { key: 'notice', text: '站内通知', ico: '✉', soon: true },
-          { key: 'config', text: '系统参数', ico: '⚙', soon: true },
-          { key: 'class', text: '班级与学生管理', ico: '▦', soon: true }
+          { key: 'account', text: '账号运维', ico: '▤', href: '/admin/account.html' },
+          { key: 'student', text: '学生账号维护', ico: '◇', href: '/admin/student.html' },
+          { key: 'notice', text: '站内通知', ico: '✉', href: '/admin/notice.html' },
+          { key: 'template', text: '消息模板', ico: '✎', href: '/admin/template.html' },
+          { key: 'config', text: '系统参数', ico: '⚙', href: '/admin/config.html' },
+          { key: 'class', text: '班级与学生管理', ico: '▦', href: '/admin/class.html' }
         ]},
         { label: '账户设置', items: [
           { key: 'profile', text: '个人信息', ico: '☰', href: '/common/profile.html' }
@@ -26,6 +27,9 @@
         { label: '工作台', items: [
           { key: 'home', text: '个人主页', ico: '⌂', href: '/teacher/home.html' }
         ]},
+        /* 教师端 A（/teacher/teachera/）：course / homework / qb */
+        /* 教师端 B（/teacher/teacherb/）：exam / lab / kg */
+        /* 教师端 C（/teacher/teacherc/）：class / import / notice */
         { label: '教学业务', items: [
           { key: 'class', text: '班级与业务管理', ico: '▦', soon: true },
           { key: 'course', text: '课程管理', ico: '▤', soon: true },
@@ -34,7 +38,10 @@
           { key: 'exam', text: '考试管理', ico: '◷', href: '/teacher/workspace.html?tab=exams' },
           { key: 'lab', text: '实验管理', ico: '⌘', href: '/teacher/workspace.html?tab=labs' },
           { key: 'kg', text: '知识图谱编辑', ico: '✧', href: '/teacher/workspace.html?tab=knowledge' },
-          { key: 'notice', text: '站内通知', ico: '✉', href: '/teacher/workspace.html?tab=notifications' }
+          { key: 'import', text: '学生账号导入', ico: '⇪', soon: true },  // C: /teacher/teacherc/import.html
+          { key: 'course', text: '课程管理', ico: '▤', soon: true },      // A: /teacher/teachera/course.html
+          { key: 'qb', text: '题型题库', ico: '▦', soon: true },          // A: /teacher/teachera/qb.html
+          { key: 'notice', text: '消息中心', ico: '✉', href: '/teacher/teacherc/notice.html' } // C
         ]},
         { label: '账户设置', items: [
           { key: 'profile', text: '个人信息', ico: '☰', href: '/common/profile.html' }
@@ -45,18 +52,22 @@
       home: '/student/home.html',
       groups: [
         { label: '工作台', items: [
-          { key: 'home', text: '个人主页', ico: '⌂', href: '/student/home.html' }
+          { key: 'home', text: '个人主页', ico: '⌂', href: '/student/home.html' } // 共用主页，组长维护
         ]},
+        /* 学生端 A（/student/studenta/）：course / homework / exam / ai */
+        /* 学生端 B（/student/studentb/）：lab / kg / notice / center */
         { label: '学习业务', items: [
           { key: 'course', text: '课程学习', ico: '▤', soon: true },
           { key: 'homework', text: '作业提交', ico: '✎', soon: true },
           { key: 'exam', text: '在线考试', ico: '◷', soon: true },
           { key: 'ai', text: '课程 AI 助教', ico: '✧', soon: true },
-          { key: 'lab', text: '在线实验与评测', ico: '⌘', href: '/student/labs.html' },
-          { key: 'kg', text: '知识图谱', ico: '◈', soon: true }
+          { key: 'lab', text: '在线实验与评测', ico: '⌘', href: '/student/labs.html' }, // 教师 B 代码提交与反馈闭环
+          { key: 'kg', text: '知识图谱', ico: '◈', href: '/student/studentb/kg.html' }, // B: /student/studentb/kg.html
+          { key: 'notice', text: '消息中心', ico: '✉', href: '/student/studentb/notice.html' } // B
         ]},
         { label: '账户设置', items: [
-          { key: 'profile', text: '个人信息', ico: '☰', href: '/common/profile.html' }
+          { key: 'profile', text: '个人信息', ico: '☰', href: '/common/profile.html' }, // 共用页
+          { key: 'center', text: '个人中心', ico: '◇', href: '/student/studentb/center.html' } // B: /student/studentb/center.html
         ]}
       ]
     }
@@ -115,7 +126,7 @@
       <div class="topbar-right">
         <span class="topbar-date">${todayText()}</span>
         <span class="topbar-sep"></span>
-        <button class="topbar-icon" id="notice-btn" title="站内通知" type="button">✉</button>
+        <button class="topbar-icon" id="notice-btn" title="站内通知" type="button" style="position:relative">✉<span id="notice-badge" style="display:none;position:absolute;top:0;right:0;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#C0564B;color:#fff;font-size:10px;line-height:15px;text-align:center;font-weight:700"></span></button>
         <span class="topbar-sep"></span>
         <div class="user-chip">
           <div class="avatar">${Edu.escapeHtml(initial)}</div>
@@ -125,10 +136,23 @@
       </div>`;
     main.insertBefore(topbar, main.firstChild);
     document.getElementById('logout-btn').addEventListener('click', Edu.logout);
+    const noticeUrls = {
+      ADMIN: '/admin/notice.html',
+      TEACHER: '/teacher/teacherc/notice.html',
+      STUDENT: '/student/studentb/notice.html'
+    };
     document.getElementById('notice-btn').addEventListener('click', () => {
-      if (user.roleCode === 'TEACHER') location.href = '/teacher/workspace.html?tab=notifications';
-      else Edu.toast('「站内通知」模块开发中', false);
+      location.href = noticeUrls[user.roleCode] || '/student/studentb/notice.html';
     });
+    try {
+      const res = await Edu.api('/api/notification/unread-count');
+      const badge = document.getElementById('notice-badge');
+      const count = Number(res.unreadCount || 0);
+      if (badge && count > 0) {
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.style.display = 'block';
+      }
+    } catch (e) { /* 未读徽标加载失败不影响页面 */ }
 
     sidebar.querySelectorAll('[data-soon]').forEach(el => {
       el.addEventListener('click', ev => {
@@ -141,9 +165,14 @@
 
   function isAllowedPath(roleCode, pathname) {
     if (pathname === '/common/profile.html') return true;
-    if (roleCode === 'ADMIN' && (pathname === '/admin/home.html' || pathname === '/admin/audit.html')) return true;
-    if (roleCode === 'TEACHER' && (pathname === '/teacher/home.html' || pathname === '/teacher/workspace.html')) return true;
-    if (roleCode === 'STUDENT' && (pathname === '/student/home.html' || pathname === '/student/labs.html')) return true;
+    // 管理员端放行 /admin/ 下全部页面，组员新增页面后只需在上方菜单登记 href
+    if (roleCode === 'ADMIN' && pathname.startsWith('/admin/')) return true;
+    // 教师端放行 /teacher/ 下全部页面（含 teachera/、teacherb/、teacherc/ 子目录），
+    // 组员新增页面后只需在上方菜单登记 href，无需再改这里
+    if (roleCode === 'TEACHER' && pathname.startsWith('/teacher/')) return true;
+    // 学生端放行 /student/ 下全部页面（含 studenta/、studentb/ 子目录），
+    // 组员新增页面后只需在上方菜单登记 href，无需再改这里
+    if (roleCode === 'STUDENT' && pathname.startsWith('/student/')) return true;
     return false;
   }
 

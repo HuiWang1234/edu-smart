@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人中心 - 学生端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    .class-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; background: var(--surface); box-shadow: var(--shadow); }
+    .class-card + .class-card { margin-top: 14px; }
+    .class-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .class-head .cn { font-family: var(--font-serif); font-size: 16px; font-weight: 600; color: var(--green-950); }
+    .class-head .meta { color: var(--muted); font-size: 12px; }
+    .course-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .course-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--paper); border: 1px solid var(--border); border-radius: var(--radius); }
+    .course-item .code { font-family: ui-monospace, Consolas, monospace; font-size: 11.5px; color: var(--muted); }
+    .course-item .name { font-weight: 600; font-size: 13px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .course-item .teacher { color: var(--muted); font-size: 12px; }
+    .toggle-list { display: flex; flex-direction: column; gap: 12px; }
+    .toggle-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper); }
+    .toggle-item .ti-label { font-weight: 600; font-size: 13.5px; }
+    .toggle-item .ti-desc { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+    .switch { position: relative; width: 44px; height: 24px; flex: none; cursor: pointer; }
+    .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch .track { position: absolute; inset: 0; border-radius: 99px; background: var(--border-strong); transition: background .2s; }
+    .switch .thumb { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+    .switch input:checked + .track { background: var(--green-700); }
+    .switch input:checked + .track + .thumb { transform: translateX(20px); }
+    .score-cell { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .score-null { color: var(--muted); font-weight: 400; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+
+      <div class="card">
+        <h2 class="card-title">学习概览</h2>
+        <div class="grid-4" id="overview-stats"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">我的课程与班级</h2>
+        <div id="classes-alert" class="alert alert-error"></div>
+        <div id="classes-box"><div class="empty">加载中...</div></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">我的成绩与实验记录</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>类型</th><th>名称</th><th>课程</th><th>状态</th><th>得分</th><th>评语</th><th>提交时间</th>
+              </tr>
+            </thead>
+            <tbody id="grades-body"><tr><td colspan="7" class="empty">加载中...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">通知设置</h2>
+        <div id="setting-alert" class="alert alert-error"></div>
+        <div id="setting-success" class="alert alert-success"></div>
+        <div class="toggle-list" id="setting-list"></div>
+        <div style="margin-top:18px; text-align:right">
+          <button class="btn btn-primary" id="save-setting" type="button">保存设置</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const CATEGORY = { HOMEWORK: '作业', EXAM: '考试', LAB: '实验' };
+  const CATEGORY_BADGE = { HOMEWORK: 'badge-blue', EXAM: 'badge-amber', LAB: 'badge-green' };
+  const COURSE_STATUS = { DRAFT: '草稿', PUBLISHED: '已发布', CLOSED: '已关闭' };
+
+  function statusBadgeOf(category, status) {
+    if (category === 'LAB') {
+      const map = {
+        PENDING: ['badge-gray', '待评测'], JUDGING: ['badge-blue', '评测中'],
+        ACCEPTED: ['badge-green', '全部通过'], WRONG_ANSWER: ['badge-red', '未通过'],
+        COMPILE_ERROR: ['badge-red', '编译错误'], RUNTIME_ERROR: ['badge-red', '运行错误'],
+        TIME_LIMIT_EXCEEDED: ['badge-red', '超时'], MEMORY_LIMIT_EXCEEDED: ['badge-red', '超内存']
+      };
+      const [cls, text] = map[status] || ['badge-gray', status || '—'];
+      return `<span class="badge ${cls}">${text}</span>`;
+    }
+    const graded = { SUBMITTED: ['badge-blue', '已提交'], GRADED: ['badge-green', '已批改'],
+                     IN_PROGRESS: ['badge-blue', '进行中'] };
+    const [cls, text] = graded[status] || ['badge-gray', status || '—'];
+    return `<span class="badge ${cls}">${text}</span>`;
+  }
+
+  function fmtScore(g) {
+    if (g.score === null || g.score === undefined) {
+      return '<span class="score-null">未批改</span>';
+    }
+    let s = Number(g.score);
+    let txt = String(s);
+    if (g.category === 'LAB' && g.totalCount != null && g.totalCount > 0) {
+      txt += `（${g.passedCount ?? 0}/${g.totalCount}）`;
+    }
+    return `<span class="score-cell">${txt}</span>`;
+  }
+
+  function renderOverview(v) {
+    const stat = (label, value, note, cls) =>
+      `<div class="stat ${cls}"><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`;
+    const el = document.getElementById('overview-stats');
+    el.innerHTML =
+      stat('已修课程', v.courseCount, '覆盖作业/考试/实验', 'blue') +
+      stat('作业平均分', v.homeworkAvg == null ? '—' : v.homeworkAvg, `${v.homeworkGraded}/${v.homeworkSubmitted} 已批改`, 'green') +
+      stat('考试平均分', v.examAvg == null ? '—' : v.examAvg, `${v.examGraded}/${v.examSubmitted} 已批改`, 'amber') +
+      stat('实验通过', v.labAccepted, `${v.labJudged} 次评测 · 均分 ${v.labAvg == null ? '—' : v.labAvg}`, 'red');
+  }
+
+  async function loadGrades() {
+    try {
+      const v = await Edu.api('/api/student/center/grades');
+      renderOverview(v);
+      const body = document.getElementById('grades-body');
+      if (!v.items || !v.items.length) {
+        body.innerHTML = '<tr><td colspan="7" class="empty">暂无成绩记录</td></tr>';
+        return;
+      }
+      body.innerHTML = v.items.map(g => `<tr>
+        <td><span class="badge ${CATEGORY_BADGE[g.category] || 'badge-gray'}">${CATEGORY[g.category] || g.category}</span></td>
+        <td>${Edu.escapeHtml(g.title)}</td>
+        <td>${Edu.escapeHtml(g.courseName)}</td>
+        <td>${statusBadgeOf(g.category, g.status)}</td>
+        <td>${fmtScore(g)}</td>
+        <td>${Edu.escapeHtml(g.comment)}</td>
+        <td>${Edu.formatTime(g.submitTime)}</td>
+      </tr>`).join('');
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadClasses() {
+    Edu.clearAlert('classes-alert');
+    try {
+      const list = await Edu.api('/api/student/center/classes');
+      const box = document.getElementById('classes-box');
+      if (!list || !list.length) {
+        box.innerHTML = '<div class="empty">尚未加入任何班级</div>';
+        return;
+      }
+      box.innerHTML = list.map(c => {
+        const meta = [c.grade, c.major].filter(Boolean).join(' · ');
+        const teacher = c.headTeacherName ? `班主任：${c.headTeacherName}` : '未设班主任';
+        const courses = (c.courses || []).length
+          ? c.courses.map(co => `<div class="course-item">
+              <span class="code">${Edu.escapeHtml(co.courseCode)}</span>
+              <span class="name">${Edu.escapeHtml(co.courseName)}</span>
+              <span class="teacher">${Edu.escapeHtml(co.teacherName)}</span>
+              <span class="badge ${co.status === 'PUBLISHED' ? 'badge-green' : 'badge-gray'}">${COURSE_STATUS[co.status] || co.status || '—'}</span>
+            </div>`).join('')
+          : '<div class="empty" style="padding:16px 0">该班级暂无关联课程</div>';
+        return `<div class="class-card">
+          <div class="class-head">
+            <span class="cn">${Edu.escapeHtml(c.className)}</span>
+            <span class="meta">${Edu.escapeHtml(meta)} · ${Edu.escapeHtml(teacher)}</span>
+          </div>
+          <div class="course-list">${courses}</div>
+        </div>`;
+      }).join('');
+    } catch (e) { Edu.alertBox('classes-alert', e.message); }
+  }
+
+  let settingData = null;
+  async function loadSetting() {
+    Edu.clearAlert('setting-alert');
+    try {
+      settingData = await Edu.api('/api/student/center/notification-setting');
+      renderSetting();
+    } catch (e) { Edu.alertBox('setting-alert', e.message); }
+  }
+
+  function renderSetting() {
+    const items = [
+      ['homeworkRemind', '作业提醒', '作业发布与截止提醒'],
+      ['examRemind', '考试提醒', '考试开始提醒'],
+      ['labRemind', '实验提醒', '实验评测完成提醒'],
+      ['gradeRemind', '成绩提醒', '批改完成提醒']
+    ];
+    document.getElementById('setting-list').innerHTML = items.map(([key, label, desc]) => `
+      <label class="toggle-item">
+        <div><div class="ti-label">${label}</div><div class="ti-desc">${desc}</div></div>
+        <span class="switch"><input type="checkbox" data-key="${key}" ${settingData[key] ? 'checked' : ''}><span class="track"></span><span class="thumb"></span></span>
+      </label>`).join('');
+  }
+
+  document.getElementById('setting-list').addEventListener('change', e => {
+    const key = e.target.dataset.key;
+    if (!key) return;
+    settingData[key] = e.target.checked;
+  });
+
+  document.getElementById('save-setting').addEventListener('click', async () => {
+    Edu.clearAlert('setting-alert');
+    Edu.clearAlert('setting-success');
+    try {
+      settingData = await Edu.api('/api/student/center/notification-setting', {
+        method: 'PUT',
+        body: {
+          homeworkRemind: settingData.homeworkRemind,
+          examRemind: settingData.examRemind,
+          labRemind: settingData.labRemind,
+          gradeRemind: settingData.gradeRemind
+        }
+      });
+      renderSetting();
+      const el = document.getElementById('setting-success');
+      el.className = 'alert alert-success show';
+      el.textContent = '通知设置已保存';
+    } catch (e) { Edu.alertBox('setting-alert', e.message); }
+  });
+
+  (async function () {
+    const user = await EduLayout.init('center');
+    if (!user) return;
+    await Promise.all([loadClasses(), loadGrades(), loadSetting()]);
+  })();
+</script>
+</body>
+</html>

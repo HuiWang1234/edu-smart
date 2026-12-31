@@ -21,6 +21,9 @@ public interface SysSystemConfigMapper {
     @Select("SELECT * FROM sys_system_config WHERE config_id = #{configId}")
     SysSystemConfig findById(Long configId);
 
+    @Select("SELECT * FROM sys_system_config WHERE config_key = #{configKey}")
+    SysSystemConfig findByKey(String configKey);
+
     @Select("SELECT * FROM sys_system_config ORDER BY config_id DESC")
     List<SysSystemConfig> listAll();
 

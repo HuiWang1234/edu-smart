@@ -133,4 +133,21 @@ public final class Dict {
         public static final String TIME_LIMIT_EXCEEDED = "TIME_LIMIT_EXCEEDED";
         public static final String MEMORY_LIMIT_EXCEEDED = "MEMORY_LIMIT_EXCEEDED";
     }
+
+    /**
+     * 站内业务通知类型（sys_notification.biz_type，文本取值）
+     * 由教师端 A/B/C 在业务动作发生时写入，学生端消息中心按此分类展示与筛选。
+     */
+    public static final class NotificationBizType {
+        /** 作业发布提醒 */
+        public static final String HOMEWORK_PUBLISH = "HOMEWORK_PUBLISH";
+        /** 作业截止提醒 */
+        public static final String HOMEWORK_DUE = "HOMEWORK_DUE";
+        /** 考试开始提醒 */
+        public static final String EXAM_START = "EXAM_START";
+        /** 批改完成提醒（作业/考试） */
+        public static final String GRADE_DONE = "GRADE_DONE";
+        /** 实验评测完成提醒 */
+        public static final String LAB_JUDGE_DONE = "LAB_JUDGE_DONE";
+    }
 }

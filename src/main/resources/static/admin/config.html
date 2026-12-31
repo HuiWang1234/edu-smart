@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>系统参数 - 管理员端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+    .pager button { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+    .key-cell { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--green-900); }
+    .val-cell { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .desc-cell { max-width: 280px; color: var(--muted); }
+    .actions { display: flex; gap: 6px; flex-wrap: nowrap; }
+    textarea { min-height: 76px; resize: vertical; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+      <div class="grid-3" style="margin-bottom:18px">
+        <div class="stat blue"><div class="stat-label">参数总数</div><div class="stat-value" id="stat-total">-</div><div class="stat-note">平台全部配置项</div></div>
+        <div class="stat green"><div class="stat-label">内置参数</div><div class="stat-value" id="stat-builtin">-</div><div class="stat-note">仅可改值，不可删除</div></div>
+        <div class="stat amber"><div class="stat-label">自定义参数</div><div class="stat-value" id="stat-custom">-</div><div class="stat-note">可编辑、可删除</div></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <input id="cfg-keyword" style="max-width:280px" placeholder="搜索参数键 / 说明">
+          <button class="btn btn-primary" id="cfg-search" type="button">查询</button>
+          <button class="btn btn-outline" id="cfg-reset" type="button">重置筛选</button>
+          <button class="btn btn-primary" id="cfg-add" type="button" style="margin-left:auto">新增参数</button>
+        </div>
+        <div id="cfg-alert" class="alert alert-error"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+            <tr>
+              <th>ID</th><th>参数键</th><th>参数值</th><th>参数说明</th><th>类型</th><th>操作</th>
+            </tr>
+            </thead>
+            <tbody id="cfg-tbody">
+            <tr><td colspan="6" class="empty">加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <span id="cfg-page-info">-</span>
+          <button class="btn btn-outline btn-sm" id="cfg-prev" type="button">上一页</button>
+          <button class="btn btn-outline btn-sm" id="cfg-next" type="button">下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 新增参数弹窗 -->
+<div class="modal-mask" id="create-modal">
+  <div class="modal">
+    <h3>新增系统参数</h3>
+    <p>参数键创建后不可修改，业务模块按参数键读取配置值。</p>
+    <div class="form-group">
+      <label for="create-key">参数键<span class="req">*</span></label>
+      <input id="create-key" placeholder="如 max_login_failures">
+      <div class="form-hint">字母开头，2~100 位字母、数字或下划线，须唯一</div>
+    </div>
+    <div class="form-group">
+      <label for="create-value">参数值<span class="req">*</span></label>
+      <textarea id="create-value" placeholder="填写参数值"></textarea>
+    </div>
+    <div class="form-group">
+      <label for="create-desc">参数说明</label>
+      <input id="create-desc" placeholder="简要说明参数用途">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="create-cancel">取消</button>
+      <button class="btn btn-primary" type="button" id="create-confirm">确认新增</button>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑参数弹窗 -->
+<div class="modal-mask" id="edit-modal">
+  <div class="modal">
+    <h3>编辑系统参数</h3>
+    <p>修改后对该参数的读取即时生效。</p>
+    <div class="form-group">
+      <label for="edit-key">参数键</label>
+      <input id="edit-key" readonly>
+    </div>
+    <div class="form-group">
+      <label for="edit-value">参数值<span class="req">*</span></label>
+      <textarea id="edit-value"></textarea>
+    </div>
+    <div class="form-group">
+      <label for="edit-desc">参数说明</label>
+      <input id="edit-desc" placeholder="简要说明参数用途">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="edit-cancel">取消</button>
+      <button class="btn btn-primary" type="button" id="edit-confirm">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 删除确认弹窗 -->
+<div class="modal-mask" id="delete-modal">
+  <div class="modal">
+    <h3>删除系统参数</h3>
+    <p id="delete-text"></p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" type="button" id="delete-cancel">取消</button>
+      <button class="btn btn-danger" type="button" id="delete-confirm">确认删除</button>
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const SIZE = 20;
+  const state = { page: 1, totalPages: 1, editId: null, deleteId: null };
+
+  async function loadStats() {
+    try {
+      const s = await Edu.api('/api/admin/config/stats');
+      document.getElementById('stat-total').textContent = s.total ?? 0;
+      document.getElementById('stat-builtin').textContent = s.builtIn ?? 0;
+      document.getElementById('stat-custom').textContent = s.custom ?? 0;
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadList() {
+    Edu.clearAlert('cfg-alert');
+    const keyword = document.getElementById('cfg-keyword').value.trim();
+    const tbody = document.getElementById('cfg-tbody');
+    try {
+      const data = await Edu.api(`/api/admin/config/list?keyword=${encodeURIComponent(keyword)}&page=${state.page}&size=${SIZE}`);
+      state.totalPages = Math.max(1, data.totalPages || 0);
+      document.getElementById('cfg-page-info').textContent = `共 ${data.total} 条 · 第 ${data.page} / ${state.totalPages} 页`;
+      document.getElementById('cfg-prev').disabled = state.page <= 1;
+      document.getElementById('cfg-next').disabled = state.page >= state.totalPages;
+      if (!data.items.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">暂无系统参数</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.items.map(c => {
+        const typeBadge = c.builtIn
+          ? '<span class="badge badge-blue">内置</span>'
+          : '<span class="badge badge-gray">自定义</span>';
+        const actions = `<div class="actions">
+          <button class="btn btn-outline btn-sm" data-action="edit" data-id="${c.configId}">编辑</button>
+          ${c.builtIn ? '' : `<button class="btn btn-danger btn-sm" data-action="delete" data-id="${c.configId}" data-key="${Edu.escapeHtml(c.configKey)}">删除</button>`}
+        </div>`;
+        return `<tr>
+          <td>${c.configId}</td>
+          <td class="key-cell">${Edu.escapeHtml(c.configKey)}</td>
+          <td class="val-cell" title="${Edu.escapeHtml(c.configValue)}">${Edu.escapeHtml(c.configValue)}</td>
+          <td class="desc-cell">${Edu.escapeHtml(c.configDesc)}</td>
+          <td>${typeBadge}</td>
+          <td>${actions}</td>
+        </tr>`;
+      }).join('');
+    } catch (e) {
+      tbody.innerHTML = `<tr><td colspan="6" class="empty">加载失败</td></tr>`;
+      Edu.alertBox('cfg-alert', e.message);
+    }
+  }
+
+  // 新增
+  document.getElementById('cfg-add').addEventListener('click', () => {
+    document.getElementById('create-key').value = '';
+    document.getElementById('create-value').value = '';
+    document.getElementById('create-desc').value = '';
+    document.getElementById('create-modal').classList.add('show');
+  });
+  document.getElementById('create-cancel').addEventListener('click', () => {
+    document.getElementById('create-modal').classList.remove('show');
+  });
+  document.getElementById('create-confirm').addEventListener('click', async () => {
+    const body = {
+      configKey: document.getElementById('create-key').value.trim(),
+      configValue: document.getElementById('create-value').value.trim(),
+      configDesc: document.getElementById('create-desc').value.trim()
+    };
+    try {
+      await Edu.api('/api/admin/config', { method: 'POST', body });
+      document.getElementById('create-modal').classList.remove('show');
+      Edu.toast('参数已新增', true);
+      state.page = 1;
+      await Promise.all([loadList(), loadStats()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  // 表格行操作
+  document.getElementById('cfg-tbody').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    const row = btn.closest('tr');
+    if (btn.dataset.action === 'edit') {
+      state.editId = id;
+      document.getElementById('edit-key').value = row.children[1].textContent;
+      document.getElementById('edit-value').value = row.children[2].title || row.children[2].textContent;
+      document.getElementById('edit-desc').value = row.children[3].textContent === '—' ? '' : row.children[3].textContent;
+      document.getElementById('edit-modal').classList.add('show');
+    } else if (btn.dataset.action === 'delete') {
+      state.deleteId = id;
+      document.getElementById('delete-text').textContent = `确定要删除参数「${btn.dataset.key}」吗？删除后业务模块将无法读取该项配置。`;
+      document.getElementById('delete-modal').classList.add('show');
+    }
+  });
+  document.getElementById('edit-cancel').addEventListener('click', () => {
+    document.getElementById('edit-modal').classList.remove('show');
+    state.editId = null;
+  });
+  document.getElementById('edit-confirm').addEventListener('click', async () => {
+    const body = {
+      configValue: document.getElementById('edit-value').value.trim(),
+      configDesc: document.getElementById('edit-desc').value.trim()
+    };
+    try {
+      await Edu.api(`/api/admin/config/${state.editId}`, { method: 'PUT', body });
+      document.getElementById('edit-modal').classList.remove('show');
+      state.editId = null;
+      Edu.toast('参数已保存', true);
+      await loadList();
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+  document.getElementById('delete-cancel').addEventListener('click', () => {
+    document.getElementById('delete-modal').classList.remove('show');
+    state.deleteId = null;
+  });
+  document.getElementById('delete-confirm').addEventListener('click', async () => {
+    try {
+      await Edu.api(`/api/admin/config/${state.deleteId}`, { method: 'DELETE' });
+      document.getElementById('delete-modal').classList.remove('show');
+      state.deleteId = null;
+      Edu.toast('参数已删除', true);
+      await Promise.all([loadList(), loadStats()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+
+  // 筛选与分页
+  document.getElementById('cfg-search').addEventListener('click', () => { state.page = 1; loadList(); });
+  document.getElementById('cfg-reset').addEventListener('click', () => {
+    document.getElementById('cfg-keyword').value = '';
+    state.page = 1; loadList();
+  });
+  document.getElementById('cfg-keyword').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { state.page = 1; loadList(); }
+  });
+  document.getElementById('cfg-prev').addEventListener('click', () => {
+    if (state.page > 1) { state.page--; loadList(); }
+  });
+  document.getElementById('cfg-next').addEventListener('click', () => {
+    if (state.page < state.totalPages) { state.page++; loadList(); }
+  });
+
+  (async function () {
+    const user = await EduLayout.init('config');
+    if (!user) return;
+    await Promise.all([loadStats(), loadList()]);
+  })();
+</script>
+</body>
+</html>

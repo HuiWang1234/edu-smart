@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>知识图谱 - 学生端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    .kg-layout { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 900px) { .kg-layout { grid-template-columns: 1fr; } }
+    .course-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper); cursor: pointer; transition: border-color .15s, background .15s; }
+    .course-item:hover { border-color: var(--green-600); }
+    .course-item.active { border-color: var(--green-700); background: #F2F7F2; }
+    .course-item .code { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+    .course-item .name { font-weight: 600; font-size: 13.5px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .course-item .cnt { font-size: 11px; color: var(--muted); white-space: nowrap; }
+    .chapter-tree { margin-top: 4px; }
+    .chapter-node { padding: 7px 12px; border-radius: 5px; cursor: pointer; font-size: 13px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+    .chapter-node:hover { background: #F2F7F2; }
+    .chapter-node.active { background: var(--green-50); color: var(--green-800); font-weight: 600; }
+    .chapter-node .no { font-family: ui-monospace, Consolas, monospace; color: var(--muted); font-size: 11px; }
+    .chapter-node .cnt { margin-left: auto; font-size: 11px; color: var(--muted); }
+    .chapter-children { margin-left: 18px; border-left: 1px dashed var(--border); padding-left: 6px; }
+    .kg-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .kg-toolbar .spacer { flex: 1; }
+    .kg-canvas { position: relative; width: 100%; height: 560px; border: 1px solid var(--border); border-radius: var(--radius); background: #FBFCFB; overflow: hidden; }
+    .kg-canvas svg { display: block; width: 100%; height: 100%; }
+    .kg-node { cursor: pointer; }
+    .kg-node circle { fill: #fff; stroke: var(--green-700); stroke-width: 1.5px; }
+    .kg-node text { font-size: 11px; fill: var(--text); text-anchor: middle; pointer-events: none; }
+    .kg-node .badge-diff { font-size: 9px; text-anchor: middle; pointer-events: none; }
+    .kg-edge { stroke: #B9C4BC; stroke-width: 1.2px; fill: none; }
+    .kg-edge.PREREQUISITE { stroke: var(--green-700); stroke-width: 1.6px; }
+    .kg-edge.RELATED { stroke: #B9A3D0; stroke-dasharray: 4 3; }
+    .kg-edge.PART_OF { stroke: #D9A441; }
+    .kg-edge-arrow { fill: #B9C4BC; }
+    .kg-edge-arrow.PREREQUISITE { fill: var(--green-700); }
+    .kg-edge-arrow.PART_OF { fill: #D9A441; }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend i { width: 22px; height: 0; border-top: 2px solid #B9C4BC; display: inline-block; }
+    .legend i.pre { border-color: var(--green-700); }
+    .legend i.rel { border-color: #B9A3D0; border-top-style: dashed; }
+    .legend i.part { border-color: #D9A441; }
+    .k-item { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--paper); cursor: pointer; margin-bottom: 8px; }
+    .k-item:hover { border-color: var(--green-600); }
+    .k-item .kname { font-weight: 600; font-size: 13px; flex: 1; }
+    .k-item .kdesc { font-size: 12px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+    .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: center; justify-content: center; z-index: 999; }
+    .modal-mask.show { display: flex; }
+    .modal { width: 560px; max-width: 92vw; max-height: 82vh; overflow: auto; background: #fff; border-radius: 8px; padding: 22px 24px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .modal-title { font-size: 16px; font-weight: 600; color: var(--green-950); }
+    .modal-close { cursor: pointer; font-size: 20px; color: var(--muted); border: none; background: none; line-height: 1; }
+    .modal-meta { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+    .modal-content { font-size: 13.5px; color: var(--text); line-height: 1.8; white-space: pre-wrap; margin-bottom: 18px; }
+    .rel-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+    .rel-item { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; }
+    .rel-type { font-size: 10.5px; padding: 1px 8px; border-radius: 9px; white-space: nowrap; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+
+      <div class="card">
+        <h2 class="card-title">课程知识图谱</h2>
+        <div id="kg-alert" class="alert alert-error"></div>
+        <div class="kg-layout">
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">我的课程</div>
+            <div id="course-list"><div class="empty">加载中...</div></div>
+          </div>
+          <div>
+            <div class="kg-toolbar">
+              <div style="font-size:12px;color:var(--muted)">图谱视图</div>
+              <button class="btn btn-outline btn-sm" id="btn-zoomin" type="button">＋ 放大</button>
+              <button class="btn btn-outline btn-sm" id="btn-zoomout" type="button">－ 缩小</button>
+              <button class="btn btn-outline btn-sm" id="btn-reset" type="button">重置视图</button>
+              <span class="spacer"></span>
+              <span id="kg-title" style="font-weight:600;font-size:14px;color:var(--green-950)"></span>
+            </div>
+            <div style="margin:10px 0 8px">
+              <div class="legend" id="kg-legend">
+                <span><i class="pre"></i>前置关系</span>
+                <span><i class="rel"></i>相关关系</span>
+                <span><i class="part"></i>包含关系</span>
+              </div>
+            </div>
+            <div class="kg-canvas" id="kg-canvas">
+              <div class="empty" id="kg-empty" style="height:100%;display:flex;align-items:center;justify-content:center">请选择左侧课程查看知识图谱</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">按章浏览知识点</h2>
+        <div class="kg-layout">
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">章节</div>
+            <div class="chapter-tree" id="chapter-tree"><div class="empty">选择课程后显示章节</div></div>
+          </div>
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:8px">知识点</div>
+            <div id="knowledge-list"><div class="empty">选择章节查看知识点</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">知识点搜索</h2>
+        <div class="kg-toolbar">
+          <input type="text" id="search-input" placeholder="输入知识点名称或描述关键词" style="flex:1;max-width:360px">
+          <button class="btn btn-primary" id="search-btn" type="button">搜索</button>
+        </div>
+        <div id="search-alert" class="alert alert-error"></div>
+        <div id="search-result"><div class="empty">在所选课程下搜索知识点</div></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="detail-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-title">知识点详情</div>
+      <button class="modal-close" id="modal-close" type="button">×</button>
+    </div>
+    <div class="modal-meta" id="modal-meta"></div>
+    <div class="modal-content" id="modal-content"></div>
+    <div id="modal-related"></div>
+    <div style="text-align:right;margin-top:16px">
+      <button class="btn btn-outline" id="modal-close2" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const DIFF_LABEL = { EASY: '简单', MEDIUM: '中等', HARD: '困难' };
+  const DIFF_COLOR = { EASY: '#2F855A', MEDIUM: '#D9A441', HARD: '#C0564B' };
+  const REL_LABEL = { PREREQUISITE: '前置', RELATED: '相关', PART_OF: '包含' };
+  const REL_COLOR = { PREREQUISITE: '#2F855A', RELATED: '#7C3AED', PART_OF: '#B7791F' };
+
+  const state = { courses: [], currentCourse: null, currentChapter: null, currentKnowledge: [] };
+
+  async function loadCourses() {
+    Edu.clearAlert('kg-alert');
+    try {
+      const list = await Edu.api('/api/student/kg/courses');
+      state.courses = list;
+      const box = document.getElementById('course-list');
+      if (!list.length) {
+        box.innerHTML = '<div class="empty">暂无关联课程</div>';
+        return;
+      }
+      box.innerHTML = list.map(c => `<div class="course-item" data-course="${c.courseId}">
+        <span class="code">${Edu.escapeHtml(c.courseCode)}</span>
+        <span class="name">${Edu.escapeHtml(c.courseName)}</span>
+        <span class="cnt">${c.knowledgeCount ?? 0} 知识点</span>
+      </div>`).join('');
+      box.querySelectorAll('[data-course]').forEach(el => {
+        el.addEventListener('click', () => selectCourse(Number(el.dataset.course)));
+      });
+    } catch (e) { Edu.alertBox('kg-alert', e.message); }
+  }
+
+  async function selectCourse(courseId) {
+    state.currentCourse = courseId;
+    state.currentChapter = null;
+    const course = state.courses.find(c => c.courseId === courseId);
+    document.getElementById('kg-title').textContent = course ? course.courseName : '';
+    document.querySelectorAll('#course-list .course-item').forEach(el => {
+      el.classList.toggle('active', Number(el.dataset.course) === courseId);
+    });
+    await Promise.all([loadGraph(courseId), loadChapters(courseId)]);
+  }
+
+  async function loadChapters(courseId) {
+    const tree = document.getElementById('chapter-tree');
+    try {
+      const chapters = await Edu.api(`/api/student/kg/chapters?courseId=${courseId}`);
+      const render = nodes => nodes.map(ch => `<div>
+        <div class="chapter-node" data-chapter="${ch.chapterId}">
+          <span class="no">${ch.chapterNo != null ? '第' + ch.chapterNo + '章' : ''}</span>
+          <span>${Edu.escapeHtml(ch.chapterName)}</span>
+          <span class="cnt">${ch.knowledgeCount ?? 0}</span>
+        </div>
+        ${ch.children && ch.children.length ? `<div class="chapter-children">${render(ch.children)}</div>` : ''}
+      </div>`).join('');
+      tree.innerHTML = chapters.length ? render(chapters) : '<div class="empty">该课程暂无章节</div>';
+      tree.querySelectorAll('[data-chapter]').forEach(el => {
+        el.addEventListener('click', () => selectChapter(Number(el.dataset.chapter), el));
+      });
+    } catch (e) { tree.innerHTML = `<div class="empty">${Edu.escapeHtml(e.message)}</div>`; }
+  }
+
+  async function selectChapter(chapterId, el) {
+    state.currentChapter = chapterId;
+    document.querySelectorAll('#chapter-tree .chapter-node').forEach(n => n.classList.remove('active'));
+    if (el) el.classList.add('active');
+    const listBox = document.getElementById('knowledge-list');
+    try {
+      const items = await Edu.api(`/api/student/kg/knowledge?courseId=${state.currentCourse}&chapterId=${chapterId}`);
+      state.currentKnowledge = items;
+      renderKnowledge(items, listBox);
+    } catch (e) { listBox.innerHTML = `<div class="empty">${Edu.escapeHtml(e.message)}</div>`; }
+  }
+
+  function renderKnowledge(items, box) {
+    if (!items.length) { box.innerHTML = '<div class="empty">该章节暂无知识点</div>'; return; }
+    box.innerHTML = items.map(k => `<div class="k-item" data-knowledge="${k.knowledgeId}">
+      <div style="flex:1;min-width:0">
+        <div class="kname">${Edu.escapeHtml(k.name)}</div>
+        ${k.description ? `<div class="kdesc">${Edu.escapeHtml(k.description)}</div>` : ''}
+      </div>
+      <span class="badge badge-gray">${DIFF_LABEL[k.difficulty] || k.difficulty || '—'}</span>
+    </div>`).join('');
+    box.querySelectorAll('[data-knowledge]').forEach(el => {
+      el.addEventListener('click', () => openDetail(Number(el.dataset.knowledge)));
+    });
+  }
+
+  // ---- 图谱可视化（SVG，缩放 + 拖拽 + 节点点击） ----
+  const canvas = document.getElementById('kg-canvas');
+  let svg = null, graphData = { nodes: [], edges: [] };
+  let view = { scale: 1, tx: 0, ty: 0 };
+  let dragState = null;
+
+  async function loadGraph(courseId) {
+    const empty = document.getElementById('kg-empty');
+    try {
+      const data = await Edu.api(`/api/student/kg/graph?courseId=${courseId}`);
+      graphData = data;
+      view = { scale: 1, tx: 0, ty: 0 };
+      if (empty) empty.style.display = data.nodes.length ? 'none' : 'flex';
+      drawGraph();
+    } catch (e) {
+      if (empty) { empty.style.display = 'flex'; empty.textContent = Edu.escapeHtml(e.message); }
+    }
+  }
+
+  function layoutNodes(nodes, edges) {
+    // 简单力导向布局：按章节分组，章节内环形排布，避免重叠
+    const pos = new Map();
+    const byChapter = new Map();
+    nodes.forEach(n => {
+      const key = n.chapterId || 0;
+      if (!byChapter.has(key)) byChapter.set(key, []);
+      byChapter.get(key).push(n);
+    });
+    const chapterKeys = [...byChapter.keys()];
+    const W = canvas.clientWidth || 900;
+    const H = canvas.clientHeight || 560;
+    const cx = W / 2, cy = H / 2;
+    const angleStep = (Math.PI * 2) / Math.max(chapterKeys.length, 1);
+    chapterKeys.forEach((key, ci) => {
+      const list = byChapter.get(key);
+      const radius = Math.min(W, H) * 0.28;
+      const baseAngle = ci * angleStep - Math.PI / 2;
+      list.forEach((n, i) => {
+        const spread = list.length > 1 ? 0.5 : 0;
+        const a = baseAngle + (i - (list.length - 1) / 2) * spread;
+        const r = radius + (list.length > 1 ? (i % 2 === 0 ? 1 : -1) * 20 : 0);
+        pos.set(n.knowledgeId, { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+      });
+    });
+    return pos;
+  }
+
+  function drawGraph() {
+    const nodes = graphData.nodes, edges = graphData.edges;
+    const W = canvas.clientWidth || 900;
+    const H = canvas.clientHeight || 560;
+    const pos = layoutNodes(nodes, edges);
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      canvas.appendChild(svg);
+    }
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = '';
+
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    g.setAttribute('transform', `translate(${view.tx},${view.ty}) scale(${view.scale})`);
+    svg.appendChild(g);
+
+    // 边
+    edges.forEach(e => {
+      const a = pos.get(e.sourceKnowledgeId), b = pos.get(e.targetKnowledgeId);
+      if (!a || !b) return;
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('class', `kg-edge ${e.relationType || ''}`);
+      line.setAttribute('x1', a.x); line.setAttribute('y1', a.y);
+      line.setAttribute('x2', b.x); line.setAttribute('y2', b.y);
+      g.appendChild(line);
+      // 箭头（前置/包含关系）
+      if (e.relationType === 'PREREQUISITE' || e.relationType === 'PART_OF') {
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        const mx = b.x - 16 * Math.cos(angle), my = b.y - 16 * Math.sin(angle);
+        const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+        arrow.setAttribute('class', `kg-edge-arrow ${e.relationType}`);
+        arrow.setAttribute('points', [
+          `${mx + 7 * Math.cos(angle)},${my + 7 * Math.sin(angle)}`,
+          `${mx + 7 * Math.cos(angle + 2.4)},${my + 7 * Math.sin(angle + 2.4)}`,
+          `${mx + 7 * Math.cos(angle - 2.4)},${my + 7 * Math.sin(angle - 2.4)}`
+        ].join(' '));
+        g.appendChild(arrow);
+      }
+    });
+
+    // 节点
+    nodes.forEach(n => {
+      const p = pos.get(n.knowledgeId);
+      if (!p) return;
+      const gNode = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      gNode.setAttribute('class', 'kg-node');
+      gNode.setAttribute('data-knowledge', n.knowledgeId);
+      const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      circle.setAttribute('cx', p.x); circle.setAttribute('cy', p.y); circle.setAttribute('r', 22);
+      const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      text.setAttribute('x', p.x); text.setAttribute('y', p.y + 4);
+      text.textContent = n.name.length > 6 ? n.name.slice(0, 6) + '…' : n.name;
+      gNode.appendChild(circle); gNode.appendChild(text);
+      gNode.addEventListener('click', () => openDetail(n.knowledgeId));
+      g.appendChild(gNode);
+    });
+  }
+
+  // 缩放
+  document.getElementById('btn-zoomin').addEventListener('click', () => { view.scale = Math.min(view.scale * 1.25, 3); drawGraph(); });
+  document.getElementById('btn-zoomout').addEventListener('click', () => { view.scale = Math.max(view.scale / 1.25, 0.3); drawGraph(); });
+  document.getElementById('btn-reset').addEventListener('click', () => { view = { scale: 1, tx: 0, ty: 0 }; drawGraph(); });
+  canvas.addEventListener('wheel', e => {
+    if (!graphData.nodes.length) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    view.scale = Math.min(Math.max(view.scale * factor, 0.3), 3);
+    drawGraph();
+  }, { passive: false });
+  // 拖拽平移
+  canvas.addEventListener('mousedown', e => { dragState = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty }; });
+  window.addEventListener('mousemove', e => {
+    if (!dragState) return;
+    view.tx = dragState.tx + (e.clientX - dragState.x);
+    view.ty = dragState.ty + (e.clientY - dragState.y);
+    drawGraph();
+  });
+  window.addEventListener('mouseup', () => { dragState = null; });
+
+  // ---- 知识点详情 ----
+  async function openDetail(knowledgeId) {
+    try {
+      const d = await Edu.api(`/api/student/kg/knowledge/${knowledgeId}`);
+      document.getElementById('modal-title').textContent = d.name;
+      const meta = [];
+      if (d.courseName) meta.push(d.courseName);
+      if (d.chapterName) meta.push(d.chapterName);
+      if (d.difficulty) meta.push(DIFF_LABEL[d.difficulty] || d.difficulty);
+      document.getElementById('modal-meta').textContent = meta.join(' · ');
+      document.getElementById('modal-content').textContent = d.description || '（暂无描述）';
+      const relBox = document.getElementById('modal-related');
+      if (d.related && d.related.length) {
+        relBox.innerHTML = `<div style="font-size:12px;color:var(--muted);margin-bottom:6px">关联知识点</div>
+          <div class="rel-list">${d.related.map(r => `<div class="rel-item">
+            <span class="rel-type" style="background:${REL_COLOR[r.relationType] || '#E5E7EB'};color:#fff">${REL_LABEL[r.relationType] || r.relationType}</span>
+            <span>${Edu.escapeHtml(r.name)}</span>
+            <span style="margin-left:auto;font-size:11px;color:var(--muted)">${r.direction === 'OUT' ? '→' : '←'}</span>
+          </div>`).join('')}</div>`;
+      } else {
+        relBox.innerHTML = '<div style="font-size:12px;color:var(--muted)">暂无关联知识点</div>';
+      }
+      document.getElementById('detail-modal').classList.add('show');
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  function closeDetail() { document.getElementById('detail-modal').classList.remove('show'); }
+  document.getElementById('modal-close').addEventListener('click', closeDetail);
+  document.getElementById('modal-close2').addEventListener('click', closeDetail);
+  document.getElementById('detail-modal').addEventListener('click', e => {
+    if (e.target === document.getElementById('detail-modal')) closeDetail();
+  });
+
+  // ---- 搜索 ----
+  document.getElementById('search-btn').addEventListener('click', doSearch);
+  document.getElementById('search-input').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+  async function doSearch() {
+    Edu.clearAlert('search-alert');
+    const kw = document.getElementById('search-input').value.trim();
+    if (!kw) { Edu.alertBox('search-alert', '请输入搜索关键词'); return; }
+    if (!state.currentCourse) { Edu.alertBox('search-alert', '请先选择左侧课程'); return; }
+    const box = document.getElementById('search-result');
+    try {
+      const data = await Edu.api(`/api/student/kg/search?courseId=${state.currentCourse}&kw=${encodeURIComponent(kw)}&page=1&size=50`);
+      if (!data.items.length) { box.innerHTML = '<div class="empty">未找到匹配的知识点</div>'; return; }
+      renderKnowledge(data.items, box);
+    } catch (e) { Edu.alertBox('search-alert', e.message); }
+  }
+
+  (async function () {
+    const user = await EduLayout.init('kg');
+    if (!user) return;
+    await loadCourses();
+  })();
+</script>
+</body>
+</html>

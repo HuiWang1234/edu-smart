@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>学生端 B · 任务清单与进度跟踪 - 课程智慧教学平台</title>
+<style>
+  :root {
+    --green-950:#1B2F27; --green-900:#244036; --green-800:#2F5245;
+    --green-700:#446B5A; --green-600:#5B7F6D; --green-100:#E5EFE9;
+    --green-50:#F1F5F2; --paper:#F6F7F4; --surface:#FFFFFF;
+    --border:#E1E6E0; --border-strong:#CBD5CD; --text:#24322B;
+    --muted:#6E7C74; --success:#2E6B4F; --success-soft:#E4F0E8;
+    --warning:#8C6A3B; --warning-soft:#F5ECDC; --danger:#9B4A44;
+    --danger-soft:#F7E7E5; --radius:6px; --shadow:0 1px 2px rgba(27,47,39,.04);
+    --font-sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    --font-serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--text);font:13px/1.65 var(--font-sans);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 32px 60px}
+  header.hero{background:linear-gradient(135deg,var(--green-950),var(--green-800));color:#EDF3EF;border-radius:8px;padding:28px 32px;box-shadow:var(--shadow)}
+  .hero-kicker{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#A8C9B8;margin-bottom:8px}
+  h1{font-family:var(--font-serif);font-size:24px;font-weight:600;letter-spacing:.03em;margin:0 0 8px}
+  .hero p{margin:0;color:rgba(237,243,239,.78);font-size:12.5px}
+  .hero-tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+  .hero-tags span{font-size:11px;padding:3px 10px;border:1px solid rgba(255,255,255,.22);border-radius:3px;color:rgba(237,243,239,.9)}
+  .overall{margin-top:24px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px}
+  .overall-top{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+  .overall-title{font-family:var(--font-serif);font-size:16px;font-weight:600}
+  .overall-num{font-size:30px;font-weight:700;color:var(--green-800);font-variant-numeric:tabular-nums;line-height:1}
+  .overall-num small{font-size:13px;font-weight:500;color:var(--muted);margin-left:4px}
+  .bar{height:11px;background:var(--green-50);border:1px solid var(--border);border-radius:99px;overflow:hidden}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--green-700),var(--green-600));border-radius:99px;transition:width .32s ease}
+  .overall-foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
+  .overall-foot b{color:var(--text);font-weight:600}
+  h2{font-family:var(--font-serif);font-size:17px;font-weight:600;margin:32px 0 14px;padding-left:11px;border-left:3px solid var(--green-700)}
+  .section-sub{font-size:12px;color:var(--muted);margin:-8px 0 16px 14px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow)}
+  .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}
+  .card-name{font-weight:600;font-size:14px}
+  .card-code{font-size:10px;letter-spacing:.1em;color:var(--muted);font-family:ui-monospace,Consolas,monospace}
+  .card-pct{font-weight:700;color:var(--green-800);font-size:18px;font-variant-numeric:tabular-nums}
+  .card .bar{height:7px}
+  .card-foot{margin-top:9px;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between}
+  .toolbar{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:5px 11px;border-radius:99px;font-size:12px;cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--green-600)}
+  .chip.active{background:var(--green-800);border-color:var(--green-800);color:#fff}
+  input[type=search],select,textarea{font-family:inherit;font-size:12.5px;color:var(--text);background:var(--surface);border:1px solid var(--border-strong);border-radius:4px;padding:6px 10px;outline:none}
+  input[type=search]:focus,select:focus,textarea:focus{border-color:var(--green-700);box-shadow:0 0 0 2px var(--green-100)}
+  input[type=search]{width:210px}
+  .spacer{flex:1}
+  button.act{border:1px solid var(--border-strong);background:var(--surface);color:var(--text);padding:6px 12px;border-radius:4px;font-size:12px;cursor:pointer}
+  button.act:hover{background:var(--green-50);border-color:var(--green-600)}
+  .group-title{display:flex;align-items:center;gap:10px;margin:24px 0 10px;font-family:var(--font-serif);font-size:15px;font-weight:600}
+  .group-title .g-pct{font-family:var(--font-sans);font-size:11px;color:var(--green-800);background:var(--green-100);padding:2px 9px;border-radius:99px;font-weight:600}
+  .group-title .g-bar{flex:1;max-width:180px;height:6px}
+  .task-list{display:flex;flex-direction:column;gap:8px}
+  .task{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);transition:border-color .15s}
+  .task.done{border-color:#C7DDD0;background:#FCFDFC}
+  .task-row{display:flex;align-items:flex-start;gap:12px;padding:12px 15px}
+  .task input[type=checkbox]{width:16px;height:16px;margin:3px 0 0;accent-color:var(--green-800);cursor:pointer;flex:none}
+  .task-main{flex:1;min-width:0}
+  .task-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .tid{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:var(--muted);background:var(--green-50);border:1px solid var(--border);padding:1px 6px;border-radius:3px}
+  .ttitle{font-weight:600;font-size:13.5px}
+  .task.done .ttitle{color:var(--muted);text-decoration:line-through}
+  .pill{font-size:10.5px;padding:1px 7px;border-radius:3px;line-height:1.6;white-space:nowrap}
+  .p0{background:var(--danger-soft);color:var(--danger)}
+  .p1{background:var(--warning-soft);color:var(--warning)}
+  .p2{background:var(--green-50);color:var(--green-700)}
+  .st-done{background:var(--success-soft);color:var(--success)}
+  .st-todo{background:#EFF1EF;color:var(--muted)}
+  .hours{font-size:11px;color:var(--muted);margin-left:auto;white-space:nowrap}
+  .tdeliv{font-size:12px;color:var(--muted);margin-top:4px}
+  .tdeliv code{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:var(--green-800);background:var(--green-50);padding:1px 4px;border-radius:2px}
+  .toggle{border:none;background:none;color:var(--green-700);font-size:11.5px;cursor:pointer;padding:2px 4px;flex:none}
+  .toggle:hover{text-decoration:underline}
+  .task-detail{display:none;border-top:1px dashed var(--border);padding:12px 16px 14px 43px;background:#FAFBFA;font-size:12px}
+  .task.open .task-detail{display:block}
+  .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 22px}
+  .detail-item b{display:block;color:var(--green-900);font-size:11px;font-weight:600;margin-bottom:3px}
+  .detail-item span{color:var(--text)}
+  table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);font-size:12px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--border);vertical-align:top}
+  th{background:var(--green-50);color:var(--green-900);font-weight:600;font-size:11.5px;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td code{font-family:ui-monospace,Consolas,monospace;color:var(--green-800);font-size:11.5px}
+  .note{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px}
+  .note textarea{width:100%;min-height:86px;resize:vertical;line-height:1.7}
+  .note-hint{font-size:11.5px;color:var(--muted);margin-top:6px}
+  .empty{padding:30px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--border-strong);border-radius:var(--radius)}
+  footer{margin-top:34px;text-align:center;font-size:11px;color:var(--muted)}
+  @media print{body{background:#fff}.toolbar,.toggle{display:none}.task-detail{display:block!important}.wrap{padding:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div class="hero-kicker">2026 专业实践 · 课程智慧教学平台 · 分工 B</div>
+    <h1>学生端 B 任务清单与进度跟踪</h1>
+    <p>依据《2026专业实践内容要求New0910.docx》与项目现有代码结构拆解 · 勾选状态自动保存在本机浏览器</p>
+    <div class="hero-tags">
+      <span>实验与在线评测</span><span>知识图谱查看</span><span>个人中心</span><span>消息中心</span><span>撰写测试报告</span>
+    </div>
+  </header>
+
+  <section class="overall">
+    <div class="overall-top">
+      <div class="overall-title">总体完成进度</div>
+      <div class="overall-num" id="overall-pct">0%<small>已完成 <span id="overall-done">0</span> / <span id="overall-total">0</span> 项</small></div>
+    </div>
+    <div class="bar"><i id="overall-bar" style="width:0%"></i></div>
+    <div class="overall-foot">
+      <span>剩余任务：<b id="overall-left">0</b> 项 · 预计剩余工作量：<b id="overall-hours">0</b> 小时</span>
+      <span>当前基线：公共脚手架、鉴权、通知收件箱与学生端消息中心页面已存在，其余业务页面待开发</span>
+    </div>
+  </section>
+
+  <h2>模块进度总览</h2>
+  <p class="section-sub">进度由下方任务勾选结果实时汇总，刷新页面不丢失</p>
+  <div class="cards" id="module-cards"></div>
+
+  <h2>详细任务清单</h2>
+  <p class="section-sub">点击任务右侧「展开详情」查看交付物、对应接口/数据表、验收标准与协作依赖</p>
+  <div class="toolbar">
+    <div class="chips" id="module-chips"></div>
+    <span class="spacer"></span>
+    <select id="status-filter">
+      <option value="ALL">全部状态</option>
+      <option value="TODO">未完成</option>
+      <option value="DONE">已完成</option>
+    </select>
+    <select id="prio-filter">
+      <option value="ALL">全部优先级</option>
+      <option value="P0">P0 核心</option>
+      <option value="P1">P1 重要</option>
+      <option value="P2">P2 增强</option>
+    </select>
+    <input type="search" id="search" placeholder="搜索任务 / 接口 / 页面">
+    <button class="act" id="export-md" type="button">导出 Markdown</button>
+    <button class="act" id="reset" type="button">重置进度</button>
+  </div>
+  <div id="task-area"></div>
+
+  <h2>建议实施阶段与里程碑</h2>
+  <table>
+    <thead><tr><th style="width:110px">阶段</th><th style="width:190px">目标</th><th>包含任务</th><th style="width:200px">完成标志</th></tr></thead>
+    <tbody>
+      <tr><td>阶段一 · 契约对齐</td><td>确认接口与数据来源</td><td>B-LAB-07、B-KG-06、B-CTR-04、B-NOT-03</td><td>与教师端 A/B/C 确认实验/图谱/通知字段与跳转地址</td></tr>
+      <tr><td>阶段二 · 实验主流程</td><td>作答 → 提交 → 评测 → 回看</td><td>B-LAB-01 ~ B-LAB-06、B-LAB-08</td><td>可完整走通一次代码提交并展示编译输出、用例通过、得分与历史记录</td></tr>
+      <tr><td>阶段三 · 图谱与个人中心</td><td>可视化浏览与个人数据聚合</td><td>B-KG-01 ~ B-KG-07、B-CTR-01 ~ B-CTR-05</td><td>图谱可缩放/点击/搜索，实验页展示关联知识点；成绩与通知设置可读写</td></tr>
+      <tr><td>阶段四 · 通知闭环与测试报告</td><td>消息跳转已读、用例留证与成稿</td><td>B-NOT-04 ~ B-NOT-05、B-QA-01 ~ B-QA-05</td><td>四类通知点击跳转并自动已读；测试报告（含截图与缺陷清单）提交</td></tr>
+    </tbody>
+  </table>
+
+  <h2>与现有代码库的对接约定</h2>
+  <p class="section-sub">以下均已在当前仓库核实，开发时直接复用，避免与组长/其他组员重复建设</p>
+  <table>
+    <thead><tr><th style="width:150px">对接点</th><th>现状与约定</th></tr></thead>
+    <tbody>
+      <tr><td>页面目录与路由</td><td>学生端 B 页面统一放 <code>src/main/resources/static/student/studentb/</code>；<code>AuthInterceptor</code> 与 <code>PermissionCatalog</code> 已放行 <code>/student/**</code> 并登记菜单键 <code>lab / kg / notice / center</code></td></tr>
+      <tr><td>左侧导航</td><td><code>common/js/layout.js</code> 中 <code>notice</code> 已指向 <code>/student/studentb/notice.html</code>；<code>lab / kg / center</code> 目前为 <code>soon: true</code>，页面完成后改为对应 <code>href</code> 即可，无需改后端权限</td></tr>
+      <tr><td>后端包与鉴权</td><td>新增接口放 <code>com.smartedu.edusmart.student.studentb.controller / service / dto</code>，路径使用 <code>/api/student/**</code>；<code>AuthInterceptor</code> 按 <code>/api/student/</code> 前缀自动做 STUDENT 角色校验</td></tr>
+      <tr><td>实验数据表</td><td><code>lab_experiment</code>、<code>lab_experiment_class</code>、<code>lab_submission</code>、<code>lab_judge_result</code>、<code>lab_testcase</code>、<code>lab_judge_service</code> 及对应基础 Mapper 已存在；状态枚举见 <code>Dict.LabSubmissionStatus</code>、语言枚举见 <code>Dict.Language</code></td></tr>
+      <tr><td>知识图谱数据表</td><td><code>kg_chapter</code>、<code>kg_knowledge</code>、<code>kg_relation</code>、<code>kg_experiment_knowledge</code>、<code>kg_homework_knowledge</code>、<code>kg_exam_knowledge</code>、<code>kg_question_knowledge</code> 及基础 Mapper 已存在；关系类型见 <code>Dict.RelationType</code></td></tr>
+      <tr><td>通知与设置</td><td><code>/api/notification/inbox</code>、<code>/unread-count</code>、<code>/read/{id}</code>、<code>/read-all</code> 已实现；<code>NotificationVO</code> 含 <code>bizType / jumpUrl</code>，<code>sys_user_notification_setting</code> 含四个提醒开关，需自行扩展读写接口</td></tr>
+      <tr><td>判题依赖</td><td>项目未引入编译沙箱依赖；<code>lab_judge_service</code> 提供 <code>endpoint</code> 字段，需与教师端 B 明确判题服务调用方式与返回结构，或在学生端约定统一的评测结果写入接口</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note" style="margin-top:22px">
+    <b style="font-family:var(--font-serif);font-size:14px">个人备注 / 联调记录</b>
+    <textarea id="memo" placeholder="记录接口约定、待确认问题、缺陷编号等（自动保存）"></textarea>
+    <div class="note-hint">提示：勾选进度与备注仅保存在当前浏览器的本地存储，换设备或清除缓存前可先导出 Markdown 备份。</div>
+  </div>
+
+  <footer>课程智慧教学平台 · 学生端 B · 任务清单与进度跟踪</footer>
+</div>
+
+<script>
+const MODULES = [
+  { key:'LAB',  name:'实验（在线实验与评测）' },
+  { key:'KG',   name:'知识图谱查看' },
+  { key:'CTR',  name:'个人中心' },
+  { key:'NOT',  name:'消息中心' },
+  { key:'QA',   name:'测试报告与联调' }
+];
+
+const TASKS = [
+  // ===== 实验 =====
+  { id:'B-LAB-01', m:'LAB', p:'P0', h:4, done:false,
+    title:'实验列表页：截止时间与状态展示',
+    deliv:'/student/studentb/lab.html',
+    api:'GET /api/student/lab/list · lab_experiment / lab_experiment_class / lab_submission',
+    accept:'显示实验名称、所属课程、截止时间、当前状态（未开始/进行中/已截止/已提交/已评测）与最高得分；支持按课程、状态筛选，截止后禁止新提交入口',
+    deps:'教师端 B 提供实验发布与班级关联数据' },
+  { id:'B-LAB-02', m:'LAB', p:'P1', h:3, done:false,
+    title:'实验详情页与涉及知识点展示',
+    deliv:'/student/studentb/lab-detail.html（或单页视图）',
+    api:'GET /api/student/lab/{id} · GET /api/student/kg/by-experiment/{id} · kg_experiment_knowledge',
+    accept:'展示实验描述、语言、时间与内存限制、截止时间、分值、代码模板；列出本实验关联知识点并可点击跳转图谱详情',
+    deps:'与 B-KG-05 共用知识点展示组件；教师端 B 维护关联关系' },
+  { id:'B-LAB-03', m:'LAB', p:'P0', h:5, done:false,
+    title:'实验回答输入：代码编辑器',
+    deliv:'代码编辑器组件（支持 C / CPP / JAVA / PYTHON）',
+    api:'使用 lab_experiment.code_template 初始化 · Dict.Language',
+    accept:'支持代码录入、行号与缩进、语言切换/显示、模板载入、本地草稿暂存、提交前非空校验；无需引入重型外部编辑器依赖',
+    deps:'与教师端 B 确认实验允许的语言范围' },
+  { id:'B-LAB-04', m:'LAB', p:'P0', h:6, done:false,
+    title:'提交执行与评测触发',
+    deliv:'POST /api/student/lab/submit + 评测调度',
+    api:'lab_submission / lab_testcase / lab_judge_result / lab_judge_service',
+    accept:'校验学生属于实验关联班级且未过截止时间；写入提交记录（status=JUDGING），调用判题服务或本地编译执行全部用例，落库逐用例结果与得分、passedCount/totalCount、耗时，并触发实验评测完成通知',
+    deps:'判题服务契约需与教师端 B 及管理员端约定；通知 bizType 见 B-NOT-03' },
+  { id:'B-LAB-05', m:'LAB', p:'P0', h:4, done:false,
+    title:'实验评测结果页',
+    deliv:'/student/studentb/lab-result.html',
+    api:'GET /api/student/lab/submission/{id} · lab_submission / lab_judge_result',
+    accept:'显示编译输出 compileOutput、状态徽标（ACCEPTED / COMPILE_ERROR / WRONG_ANSWER / TLE / MLE / RTE）、得分、通过用例数、逐用例通过情况与实际输出；隐藏用例不泄露 expectedOutput',
+    deps:'依赖 B-LAB-04 的评测结果数据结构' },
+  { id:'B-LAB-06', m:'LAB', p:'P1', h:3, done:false,
+    title:'历史提交记录',
+    deliv:'实验详情/结果页中的历史提交列表',
+    api:'GET /api/student/lab/submissions?experimentId=... · lab_submission',
+    accept:'按提交时间倒序列出本人该实验历次提交（时间、状态、得分、通过数、耗时），点击可查看当次评测详情与代码回看',
+    deps:'依赖 B-LAB-04 提交落库' },
+  { id:'B-LAB-07', m:'LAB', p:'P0', h:5, done:false,
+    title:'学生端实验后端服务与 Mapper 扩展',
+    deliv:'student/studentb/controller|service|dto 下实验相关类',
+    api:'/api/student/lab/** · 扩展 Lab*Mapper 业务查询',
+    accept:'接口统一返回 ApiResponse，校验登录学生身份与班级归属，越权与截止后提交返回明确错误码；不改动公共 AuthInterceptor',
+    deps:'公共脚手架已就绪，按 /api/student/ 前缀自动鉴权' },
+  { id:'B-LAB-08', m:'LAB', p:'P1', h:1, done:false,
+    title:'实验菜单接入与导航联调',
+    deliv:'common/js/layout.js 菜单项 lab',
+    api:'lab: soon:true → href:/student/studentb/lab.html',
+    accept:'学生登录后侧栏「在线实验与评测」可正常打开，无「待开放」标记，顶栏未读红点与退出登录正常',
+    deps:'组长维护的 layout.js，需避免与其他成员并发修改冲突' },
+
+  // ===== 知识图谱 =====
+  { id:'B-KG-01', m:'KG', p:'P0', h:3, done:false,
+    title:'课程知识图谱列表页',
+    deliv:'/student/studentb/kg.html',
+    api:'GET /api/student/kg/courses · edu_course / edu_class_student / kg_chapter / kg_knowledge',
+    accept:'展示当前学生所选课程对应的图谱入口（课程名、章节数、知识点数），点击进入按章浏览与图谱可视化',
+    deps:'依赖班级-课程关联数据（教师端 A/C 维护）' },
+  { id:'B-KG-02', m:'KG', p:'P0', h:4, done:false,
+    title:'按章浏览知识点列表',
+    deliv:'章节树 + 知识点列表视图',
+    api:'GET /api/student/kg/chapters?courseId=... · kg_chapter / kg_knowledge',
+    accept:'按 chapterNo 与 parentId 展示章节层级，展开后显示知识点名称、难度、排序；无数据时显示空态',
+    deps:'教师端 B 维护章节与知识点数据' },
+  { id:'B-KG-03', m:'KG', p:'P0', h:7, done:false,
+    title:'图谱可视化（缩放、拖拽、节点点击）',
+    deliv:'SVG / Canvas 知识关系图组件',
+    api:'GET /api/student/kg/graph?courseId=... · kg_relation（PREREQUISITE / RELATED / PART_OF）',
+    accept:'按知识点与关系绘制节点和连线，支持滚轮缩放、画布拖拽、节点点击选中，并按关系类型区分连线样式；不引入额外前端构建依赖',
+    deps:'依赖 B-KG-02 节点数据与教师端 B 的关系维护' },
+  { id:'B-KG-04', m:'KG', p:'P0', h:4, done:false,
+    title:'知识点详情与搜索定位',
+    deliv:'知识点详情面板 + 搜索框',
+    api:'GET /api/student/kg/knowledge/{id} · GET /api/student/kg/search?keyword=...',
+    accept:'点击节点或列表项显示描述、难度、所属章节、前置与相关知识点；输入关键词可模糊搜索并高亮定位到对应节点',
+    deps:'依赖 B-KG-03 图谱组件提供节点定位接口' },
+  { id:'B-KG-05', m:'KG', p:'P1', h:3, done:false,
+    title:'在作业/实验查看页展示所涉知识点',
+    deliv:'可复用知识点标签组件 + 反查接口',
+    api:'GET /api/student/kg/by-experiment/{id}、/by-homework/{id}、/by-question/{id} · kg_*_knowledge',
+    accept:'实验详情页稳定展示关联知识点；作业/题目查看页由学生端 A 调用同一接口或嵌入组件展示，点击可跳转知识点详情',
+    deps:'需与学生端 A 约定组件/接口调用方式；教师端 B/A 维护关联表' },
+  { id:'B-KG-06', m:'KG', p:'P0', h:4, done:false,
+    title:'学生端知识图谱后端服务与 Mapper 扩展',
+    deliv:'student/studentb/controller|service|dto 下图谱相关类',
+    api:'/api/student/kg/** · 扩展 Kg*Mapper 业务查询',
+    accept:'仅返回当前学生有权访问课程的数据，按课程隔离；接口返回结构可直接供图谱渲染与业务页联动使用',
+    deps:'课程可见范围依据班级-课程关联' },
+  { id:'B-KG-07', m:'KG', p:'P1', h:1, done:false,
+    title:'知识图谱菜单接入',
+    deliv:'common/js/layout.js 菜单项 kg',
+    api:'kg: soon:true → href:/student/studentb/kg.html',
+    accept:'侧栏「知识图谱」可正常打开且高亮当前菜单',
+    deps:'与 B-LAB-08 一并提交 layout.js 改动' },
+
+  // ===== 个人中心 =====
+  { id:'B-CTR-01', m:'CTR', p:'P0', h:3, done:false,
+    title:'我的课程与班级',
+    deliv:'/student/studentb/center.html 课程班级区块',
+    api:'GET /api/student/center/classes · edu_class_student / edu_course_class / edu_course',
+    accept:'展示所在班级、班主任、班级下关联课程与授课教师、课程状态，可跳转到对应课程或知识图谱',
+    deps:'班级与学生归属由教师端 C / 管理员端维护' },
+  { id:'B-CTR-02', m:'CTR', p:'P0', h:4, done:false,
+    title:'我的成绩与实验记录',
+    deliv:'个人中心成绩与实验记录区块',
+    api:'GET /api/student/center/grades · hw_submission / exam_submission / lab_submission',
+    accept:'汇总作业、考试、实验成绩与实验通过率，展示明细列表与状态；未批改/未评测项有明确标识，不显示虚构分数',
+    deps:'作业与考试评分由教师端 A/B 写入，实验得分由 B-LAB-04 写入' },
+  { id:'B-CTR-03', m:'CTR', p:'P0', h:3, done:false,
+    title:'通知设置',
+    deliv:'个人中心通知偏好开关与保存',
+    api:'GET/PUT /api/student/center/notification-setting · sys_user_notification_setting（homeworkRemind / examRemind / labRemind / gradeRemind）',
+    accept:'四项提醒开关可独立切换并持久化，保存后给出成功提示；刷新页面回显最新设置，首次无记录时提供默认开启',
+    deps:'需扩展 SysUserNotificationSettingMapper 的插入/更新语句' },
+  { id:'B-CTR-04', m:'CTR', p:'P0', h:3, done:false,
+    title:'个人中心后端聚合接口',
+    deliv:'student/studentb/controller|service|dto 下个人中心接口',
+    api:'/api/student/center/**；个人信息修改复用已有 PUT /api/profile',
+    accept:'只返回当前登录学生的数据，未关联课程/无成绩时返回空列表而非报错',
+    deps:'复用 /api/profile 与 /common/profile.html，不重复开发个人信息修改页' },
+  { id:'B-CTR-05', m:'CTR', p:'P1', h:1, done:false,
+    title:'个人中心菜单接入',
+    deliv:'common/js/layout.js 菜单项 center',
+    api:'center: soon:true → href:/student/studentb/center.html',
+    accept:'「账户设置 - 个人中心」可打开，与「个人信息」入口区分清晰',
+    deps:'与 B-LAB-08 / B-KG-07 一并提交 layout.js 改动' },
+
+  // ===== 消息中心 =====
+  { id:'B-NOT-01', m:'NOT', p:'P0', h:0, done:true,
+    title:'站内通知收件箱页（筛选、分页、已读处理）',
+    deliv:'/student/studentb/notice.html（已存在）',
+    api:'/api/notification/inbox、/read/{id}、/read-all',
+    accept:'已实现全部/仅未读筛选、未读/已读/总数统计、分页、单条标为已读与全部标为已读；待补充按通知类型筛选',
+    deps:'公共 NotificationController / NotificationService 已实现' },
+  { id:'B-NOT-02', m:'NOT', p:'P0', h:0, done:true,
+    title:'未读红点与顶栏入口',
+    deliv:'common/js/layout.js 顶栏 ✉ 徽标（已存在）',
+    api:'/api/notification/unread-count → 跳转 /student/studentb/notice.html',
+    accept:'已实现未读数>0 时显示红点数字（>99 显示 99+），点击跳转学生端消息中心',
+    deps:'公共 layout.js 已实现；阅读后徽标同步刷新见 B-NOT-04' },
+  { id:'B-NOT-03', m:'NOT', p:'P0', h:3, done:false,
+    title:'四类业务通知的类型约定与筛选',
+    deliv:'通知 bizType 常量与学生端类型标签/筛选',
+    api:'sys_notification.biz_type / jump_url · NotificationVO.bizType / jumpUrl',
+    accept:'覆盖作业发布与截止提醒、考试开始、批改完成、实验评测完成四类消息；列表按类型显示徽标并可筛选；与教师端 A/B/C 及评测服务统一 bizType 与 jumpUrl 取值',
+    deps:'跨组契约：教师端 A（作业/考试）、教师端 B（实验评测）、教师端 C（通知发布）' },
+  { id:'B-NOT-04', m:'NOT', p:'P0', h:2, done:false,
+    title:'点击跳转并自动标为已读',
+    deliv:'notice.html 跳转交互增强',
+    api:'点击 jumpUrl 前调用 POST /api/notification/read/{id}，并刷新顶栏徽标',
+    accept:'点击「查看详情」自动将当前通知标为已读再跳转；返回消息中心后未读统计与顶栏红点同步更新；无 jumpUrl 的通知不显示跳转按钮',
+    deps:'复用已有 /api/notification/read/{id} 与 /unread-count' },
+  { id:'B-NOT-05', m:'NOT', p:'P1', h:2, done:false,
+    title:'消息中心边界处理与联调',
+    deliv:'notice.html 体验修复与联调记录',
+    api:'/api/notification/inbox 分页与空态；服务端已限制 jumpUrl 必须以 / 开头',
+    accept:'验证空收件箱、仅未读无数据、末页删除/已读后的分页回退、XSS 文本转义；联调四类通知从发布到学生端展示跳转的全链路',
+    deps:'依赖 B-NOT-03 / B-LAB-04 的评测完成通知触发' },
+
+  // ===== 测试报告 =====
+  { id:'B-QA-01', m:'QA', p:'P0', h:4, done:false,
+    title:'测试用例设计',
+    deliv:'功能测试用例表（编号/前置条件/步骤/预期/实际/结论）',
+    api:'覆盖 4 个模块的全部核心路径',
+    accept:'含正常流程与边界场景：截止后提交、空代码、编译错误、隐藏用例、无图谱数据、通知设置持久化、未登录/越权访问',
+    deps:'依据已完成任务逐项编写，不虚构未实现的测试结论' },
+  { id:'B-QA-02', m:'QA', p:'P0', h:3, done:false,
+    title:'跨模块接口与页面联调',
+    deliv:'联调记录与问题清单',
+    api:'学生端 A/B、教师端 A/B/C、公共鉴权与导航',
+    accept:'记录每个跨组接口的请求/响应示例与契约偏差，明确责任人与解决方案，阻塞项及时上报组长',
+    deps:'依赖各组核心接口就绪' },
+  { id:'B-QA-03', m:'QA', p:'P1', h:2, done:false,
+    title:'关键页面截图与 I/O 留证',
+    deliv:'关键界面截图集与示例输入输出',
+    api:'实验列表/代码编辑/评测结果/历史提交、图谱可视化/知识点详情、个人中心、消息中心未读红点与跳转',
+    accept:'每张截图标注对应用例编号与验证点，包含编译成功与编译失败两类评测输出示例',
+    deps:'依赖 B-QA-01 用例与功能实现' },
+  { id:'B-QA-04', m:'QA', p:'P0', h:4, done:false,
+    title:'撰写并交付测试报告',
+    deliv:'测试报告 .docx',
+    api:'测试环境、测试范围、用例与结果、缺陷清单与修复情况、结论与改进建议',
+    accept:'结构与数据真实可追溯，附截图说明与未解决风险；符合课程专业实践文档要求',
+    deps:'依赖 B-QA-01 ~ B-QA-03 全部产出' },
+  { id:'B-QA-05', m:'QA', p:'P2', h:2, done:false,
+    title:'风险与依赖跟踪清单',
+    deliv:'风险项表格（风险/影响/应对/状态）',
+    api:'判题服务可用性、实验与图谱初始数据、通知类型契约、layout.js 并发修改',
+    accept:'每项有明确责任方与应对方案，随联调进展更新状态',
+    deps:'贯穿阶段一至阶段四' }
+];
+
+const KEY = 'edu-studentb-task-tracker-v1';
+const MEMO_KEY = 'edu-studentb-task-memo-v1';
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch(e) { state = {}; }
+TASKS.forEach(t => { if (state[t.id] === undefined) state[t.id] = t.done; });
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){} }
+function modOf(key){ return MODULES.find(m => m.key === key); }
+function pct(list){ return list.length ? Math.round(list.filter(t=>state[t.id]).length / list.length * 100) : 0; }
+
+function renderOverview(){
+  const done = TASKS.filter(t=>state[t.id]).length;
+  const p = pct(TASKS);
+  document.getElementById('overall-pct').innerHTML = `${p}%<small>已完成 ${done} / ${TASKS.length} 项</small>`;
+  document.getElementById('overall-bar').style.width = p + '%';
+  document.getElementById('overall-done').textContent = done;
+  document.getElementById('overall-total').textContent = TASKS.length;
+  document.getElementById('overall-left').textContent = TASKS.length - done;
+  document.getElementById('overall-hours').textContent = TASKS.filter(t=>!state[t.id]).reduce((s,t)=>s+t.h,0);
+  document.getElementById('module-cards').innerHTML = MODULES.map(m=>{
+    const list = TASKS.filter(t=>t.m===m.key), mp = pct(list), d = list.filter(t=>state[t.id]).length;
+    return `<div class="card">
+      <div class="card-head"><div><div class="card-name">${m.name}</div><div class="card-code">${m.key}</div></div><div class="card-pct">${mp}%</div></div>
+      <div class="bar"><i style="width:${mp}%"></i></div>
+      <div class="card-foot"><span>已完成 ${d} / ${list.length} 项</span><span>剩余 ${list.filter(t=>!state[t.id]).reduce((s,t)=>s+t.h,0)}h</span></div>
+    </div>`;
+  }).join('');
+}
+
+let filterModule = 'ALL', openIds = new Set();
+function renderChips(){
+  document.getElementById('module-chips').innerHTML =
+    [{key:'ALL',name:'全部模块'},...MODULES].map(m=>
+      `<button type="button" class="chip ${filterModule===m.key?'active':''}" data-m="${m.key}">${m.name}</button>`).join('');
+}
+
+function renderTasks(){
+  const st = document.getElementById('status-filter').value;
+  const pr = document.getElementById('prio-filter').value;
+  const kw = document.getElementById('search').value.trim().toLowerCase();
+  const groups = filterModule === 'ALL' ? MODULES : MODULES.filter(m=>m.key===filterModule);
+  let html = '';
+  for (const m of groups){
+    const list = TASKS.filter(t=>t.m===m.key).filter(t=>{
+      if (st !== 'ALL' && (st==='DONE') !== !!state[t.id]) return false;
+      if (pr !== 'ALL' && t.p !== pr) return false;
+      if (kw && !`${t.id} ${t.title} ${t.deliv} ${t.api} ${t.accept} ${t.deps}`.toLowerCase().includes(kw)) return false;
+      return true;
+    });
+    if (!list.length) continue;
+    const mp = pct(TASKS.filter(t=>t.m===m.key));
+    html += `<div class="group-title"><span>${m.name}</span><span class="g-pct">${mp}%</span><div class="bar g-bar"><i style="width:${mp}%"></i></div></div><div class="task-list">`;
+    html += list.map(t=>{
+      const d = !!state[t.id];
+      return `<div class="task ${d?'done':''} ${openIds.has(t.id)?'open':''}" data-id="${t.id}">
+        <div class="task-row">
+          <input type="checkbox" data-check="${t.id}" ${d?'checked':''} aria-label="完成 ${t.title}">
+          <div class="task-main">
+            <div class="task-line">
+              <span class="tid">${t.id}</span>
+              <span class="ttitle">${t.title}</span>
+              <span class="pill ${t.p.toLowerCase()}">${t.p}</span>
+              <span class="pill ${d?'st-done':'st-todo'}">${d?'已完成':'待完成'}</span>
+              <span class="hours">${t.h ? '约 '+t.h+'h' : '已交付'}</span>
+            </div>
+            <div class="tdeliv">交付物：<code>${t.deliv}</code></div>
+          </div>
+          <button type="button" class="toggle" data-toggle="${t.id}">${openIds.has(t.id)?'收起详情':'展开详情'}</button>
+        </div>
+        <div class="task-detail">
+          <div class="detail-grid">
+            <div class="detail-item"><b>接口 / 数据表</b><span>${t.api}</span></div>
+            <div class="detail-item"><b>协作依赖</b><span>${t.deps}</span></div>
+          </div>
+          <div class="detail-item" style="margin-top:10px"><b>验收标准</b><span>${t.accept}</span></div>
+        </div>
+      </div>`;
+    }).join('') + '</div>';
+  }
+  document.getElementById('task-area').innerHTML = html || '<div class="empty">当前筛选条件下没有任务</div>';
+}
+
+function renderAll(){ renderOverview(); renderChips(); renderTasks(); }
+
+document.getElementById('task-area').addEventListener('change', e=>{
+  const id = e.target.dataset.check;
+  if (!id) return;
+  state[id] = e.target.checked;
+  save(); renderAll();
+});
+document.getElementById('task-area').addEventListener('click', e=>{
+  const id = e.target.dataset.toggle;
+  if (!id) return;
+  if (openIds.has(id)) openIds.delete(id); else openIds.add(id);
+  renderTasks();
+});
+document.getElementById('module-chips').addEventListener('click', e=>{
+  const m = e.target.dataset.m;
+  if (!m) return;
+  filterModule = m; renderChips(); renderTasks();
+});
+['status-filter','prio-filter','search'].forEach(id=>{
+  document.getElementById(id).addEventListener(id==='search'?'input':'change', renderTasks);
+});
+document.getElementById('reset').addEventListener('click', ()=>{
+  if (!confirm('确定将所有任务重置为初始基线状态（仅消息中心 2 项已完成）？')) return;
+  TASKS.forEach(t=>{ state[t.id] = t.done; });
+  save(); renderAll();
+});
+document.getElementById('export-md').addEventListener('click', ()=>{
+  const lines = ['# 学生端 B 任务清单与进度','',`总体进度：${pct(TASKS)}%（已完成 ${TASKS.filter(t=>state[t.id]).length}/${TASKS.length} 项）`,''];
+  MODULES.forEach(m=>{
+    const list = TASKS.filter(t=>t.m===m.key);
+    lines.push(`## ${m.name}（${pct(list)}%）`,'','| 编号 | 任务 | 优先级 | 状态 | 交付物 | 验收标准 |','|---|---|---|---|---|---|');
+    list.forEach(t=>lines.push(`| ${t.id} | ${t.title} | ${t.p} | ${state[t.id]?'已完成':'待完成'} | ${t.deliv} | ${t.accept.replace(/\|/g,'\\|')} |`));
+    lines.push('');
+  });
+  const memo = document.getElementById('memo').value.trim();
+  if (memo) lines.push('## 个人备注 / 联调记录','',memo);
+  const blob = new Blob([lines.join('\n')], {type:'text/markdown;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '学生端B-任务清单与进度.md';
+  a.click(); URL.revokeObjectURL(a.href);
+});
+const memoEl = document.getElementById('memo');
+memoEl.value = localStorage.getItem(MEMO_KEY) || '';
+memoEl.addEventListener('input', ()=>{ try{ localStorage.setItem(MEMO_KEY, memoEl.value); }catch(e){} });
+renderAll();
+</script>
+</body>
+</html>

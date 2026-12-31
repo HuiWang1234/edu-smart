@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>消息中心 - 学生端</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/common/css/app.css">
+  <style>
+    .pager { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+    .pager button { min-height: 30px; padding: 4px 12px; font-size: 12px; }
+    .notice-item { border: 1px solid var(--border); border-radius: 5px; padding: 14px 16px; margin-bottom: 10px; background: #fff; }
+    .notice-item.unread { border-left: 3px solid var(--green-800); background: #FAFCFA; }
+    .notice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .notice-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .notice-meta { font-size: 11.5px; color: var(--muted); margin: 5px 0 8px; }
+    .notice-body { font-size: 13px; color: var(--text); line-height: 1.7; white-space: pre-wrap; }
+    .notice-actions { margin-top: 10px; display: flex; gap: 8px; }
+    .biz-badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 11px; line-height: 18px; margin-right: 6px; vertical-align: middle; }
+    .biz-HOMEWORK_PUBLISH { background: #E8F0FE; color: #2B5BA0; }
+    .biz-HOMEWORK_DUE { background: #FDECEA; color: #C0564B; }
+    .biz-EXAM_START { background: #F3E8FD; color: #7C3AED; }
+    .biz-GRADE_DONE { background: #E6F6EC; color: #2F855A; }
+    .biz-LAB_JUDGE_DONE { background: #FFF3E0; color: #B7791F; }
+    .biz-none { background: #F1F2F4; color: #6B7280; }
+    .modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; align-items: center; justify-content: center; z-index: 999; }
+    .modal-mask.show { display: flex; }
+    .modal { width: 560px; max-width: 92vw; max-height: 80vh; overflow: auto; background: #fff; border-radius: 8px; padding: 22px 24px; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .modal-title { font-size: 16px; font-weight: 600; color: var(--text); }
+    .modal-close { cursor: pointer; font-size: 20px; color: var(--muted); border: none; background: none; line-height: 1; }
+    .modal-meta { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+    .modal-content { font-size: 13.5px; color: var(--text); line-height: 1.8; white-space: pre-wrap; margin-bottom: 18px; }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="main">
+    <div class="content">
+      <div class="grid-3" style="margin-bottom:18px">
+        <div class="stat amber"><div class="stat-label">未读通知</div><div class="stat-value" id="stat-unread">-</div><div class="stat-note">待查阅消息</div></div>
+        <div class="stat green"><div class="stat-label">已读通知</div><div class="stat-value" id="stat-read">-</div><div class="stat-note">已确认阅读</div></div>
+        <div class="stat blue"><div class="stat-label">收件总数</div><div class="stat-value" id="stat-total">-</div><div class="stat-note">全部站内通知</div></div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <select id="inbox-filter">
+            <option value="ALL">全部通知</option>
+            <option value="UNREAD">仅未读</option>
+          </select>
+          <select id="biz-filter">
+            <option value="">全部类型</option>
+            <option value="HOMEWORK_PUBLISH">作业发布</option>
+            <option value="HOMEWORK_DUE">作业截止</option>
+            <option value="EXAM_START">考试开始</option>
+            <option value="GRADE_DONE">批改完成</option>
+            <option value="LAB_JUDGE_DONE">实验评测完成</option>
+          </select>
+          <button class="btn btn-outline" id="inbox-readall" type="button">全部标为已读</button>
+        </div>
+        <div id="inbox-alert" class="alert alert-error"></div>
+        <div id="inbox-list"><div class="empty">加载中...</div></div>
+        <div class="pager">
+          <span id="inbox-page-info">-</span>
+          <button class="btn btn-outline btn-sm" id="inbox-prev" type="button">上一页</button>
+          <button class="btn btn-outline btn-sm" id="inbox-next" type="button">下一页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="detail-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-title">通知详情</div>
+      <button class="modal-close" id="modal-close" type="button">×</button>
+    </div>
+    <div class="modal-meta" id="modal-meta"></div>
+    <div class="modal-content" id="modal-content"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="modal-close2" type="button">关闭</button>
+      <a class="btn" id="modal-goto" href="#" style="display:none">前往详情页</a>
+    </div>
+  </div>
+</div>
+
+<script src="/common/js/common.js"></script>
+<script src="/common/js/layout.js"></script>
+<script>
+  const SIZE = 10;
+  const state = { page: 1, totalPages: 1 };
+  let currentItems = [];
+
+  const BIZ_LABEL = {
+    HOMEWORK_PUBLISH: '作业发布',
+    HOMEWORK_DUE: '作业截止',
+    EXAM_START: '考试开始',
+    GRADE_DONE: '批改完成',
+    LAB_JUDGE_DONE: '实验评测完成'
+  };
+
+  function bizBadge(type) {
+    if (!type) return '';
+    const cls = BIZ_LABEL[type] ? 'biz-' + type : 'biz-none';
+    return `<span class="biz-badge ${cls}">${Edu.escapeHtml(BIZ_LABEL[type] || type)}</span>`;
+  }
+
+  async function loadStats() {
+    try {
+      const all = await Edu.api('/api/notification/inbox?page=1&size=1');
+      const unread = await Edu.api('/api/notification/inbox?onlyUnread=true&page=1&size=1');
+      const total = Number(all.total || 0);
+      const u = Number(unread.total || 0);
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-unread').textContent = u;
+      document.getElementById('stat-read').textContent = Math.max(0, total - u);
+    } catch (e) { Edu.toast(e.message, false); }
+  }
+
+  async function loadList() {
+    Edu.clearAlert('inbox-alert');
+    const onlyUnread = document.getElementById('inbox-filter').value === 'UNREAD';
+    const bizType = document.getElementById('biz-filter').value;
+    const qs = `onlyUnread=${onlyUnread}&bizType=${encodeURIComponent(bizType)}&page=${state.page}&size=${SIZE}`;
+    try {
+      const data = await Edu.api(`/api/notification/inbox?${qs}`);
+      state.totalPages = Math.max(1, data.totalPages || 0);
+      document.getElementById('inbox-page-info').textContent = `共 ${data.total} 条 · 第 ${data.page} / ${state.totalPages} 页`;
+      document.getElementById('inbox-prev').disabled = state.page <= 1;
+      document.getElementById('inbox-next').disabled = state.page >= state.totalPages;
+      const box = document.getElementById('inbox-list');
+      if (!data.items.length) {
+        currentItems = [];
+        box.innerHTML = `<div class="empty">${onlyUnread ? '暂无未读通知' : '暂无站内通知'}</div>`;
+        return;
+      }
+      currentItems = data.items;
+      box.innerHTML = data.items.map(n => `<div class="notice-item ${n.isRead ? '' : 'unread'}">
+        <div class="notice-head">
+          <div class="notice-title">${bizBadge(n.bizType)}${n.isRead ? '' : '<span class="badge badge-amber" style="margin-right:6px">未读</span>'}${Edu.escapeHtml(n.title)}</div>
+          <span class="notice-meta" style="margin:0">${Edu.formatTime(n.publishTime)}</span>
+        </div>
+        <div class="notice-meta">发布人：${Edu.escapeHtml(n.senderName)} · ${n.readAt ? '已读于 ' + Edu.formatTime(n.readAt) : '尚未阅读'}</div>
+        <div class="notice-body">${Edu.escapeHtml(n.content)}</div>
+        <div class="notice-actions">
+          ${n.isRead ? '' : `<button class="btn btn-outline btn-sm" data-read="${n.id}" type="button">标为已读</button>`}
+          <button class="btn btn-outline btn-sm" data-detail="${n.id}" type="button">查看详情</button>
+        </div>
+      </div>`).join('');
+    } catch (e) { Edu.alertBox('inbox-alert', e.message); }
+  }
+
+  function openDetail(n) {
+    document.getElementById('modal-title').textContent = n.title || '通知详情';
+    const metaParts = [];
+    if (n.bizType) metaParts.push(BIZ_LABEL[n.bizType] || n.bizType);
+    if (n.senderName) metaParts.push('发布人：' + n.senderName);
+    if (n.publishTime) metaParts.push(Edu.formatTime(n.publishTime));
+    document.getElementById('modal-meta').textContent = metaParts.join(' · ');
+    document.getElementById('modal-content').textContent = n.content || '（无内容）';
+    const gotoBtn = document.getElementById('modal-goto');
+    if (n.jumpUrl) {
+      gotoBtn.href = n.jumpUrl;
+      gotoBtn.style.display = '';
+    } else {
+      gotoBtn.href = '#';
+      gotoBtn.style.display = 'none';
+    }
+    document.getElementById('detail-modal').classList.add('show');
+  }
+
+  function closeDetail() {
+    document.getElementById('detail-modal').classList.remove('show');
+  }
+
+  document.getElementById('inbox-list').addEventListener('click', async e => {
+    const readBtn = e.target.closest('button[data-read]');
+    if (readBtn) {
+      try {
+        await Edu.api(`/api/notification/read/${readBtn.dataset.read}`, { method: 'POST' });
+        Edu.toast('已标为已读', true);
+        await Promise.all([loadList(), loadStats()]);
+      } catch (err) { Edu.toast(err.message, false); }
+      return;
+    }
+    const detailBtn = e.target.closest('button[data-detail]');
+    if (detailBtn) {
+      const id = detailBtn.dataset.detail;
+      const n = currentItems.find(x => String(x.id) === String(id));
+      // 打开弹层前先标记已读（异步，不阻塞）
+      Edu.api(`/api/notification/read/${id}`, { method: 'POST' })
+        .then(() => Promise.all([loadStats(), refreshBadge()]))
+        .catch(() => {});
+      if (n) openDetail(n);
+    }
+  });
+  document.getElementById('inbox-readall').addEventListener('click', async () => {
+    try {
+      const res = await Edu.api('/api/notification/read-all', { method: 'POST' });
+      Edu.toast(`已将 ${res.updated} 条通知标为已读`, true);
+      await Promise.all([loadList(), loadStats()]);
+    } catch (e) { Edu.toast(e.message, false); }
+  });
+  document.getElementById('inbox-filter').addEventListener('change', () => { state.page = 1; loadList(); });
+  document.getElementById('biz-filter').addEventListener('change', () => { state.page = 1; loadList(); });
+  document.getElementById('inbox-prev').addEventListener('click', () => {
+    if (state.page > 1) { state.page--; loadList(); }
+  });
+  document.getElementById('inbox-next').addEventListener('click', () => {
+    if (state.page < state.totalPages) { state.page++; loadList(); }
+  });
+
+  document.getElementById('modal-close').addEventListener('click', closeDetail);
+  document.getElementById('modal-close2').addEventListener('click', closeDetail);
+  document.getElementById('detail-modal').addEventListener('click', e => {
+    if (e.target === document.getElementById('detail-modal')) closeDetail();
+  });
+
+  // 顶栏未读红点：主动刷新 + 定时轮询
+  function refreshBadge() {
+    const badge = document.getElementById('notice-badge');
+    if (!badge) return;
+    Edu.api('/api/notification/unread-count').then(res => {
+      const count = Number(res.unreadCount || 0);
+      if (count > 0) {
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.style.display = 'block';
+      } else {
+        badge.style.display = 'none';
+      }
+    }).catch(() => {});
+  }
+
+  (async function () {
+    const user = await EduLayout.init('notice');
+    if (!user) return;
+    await Promise.all([loadStats(), loadList()]);
+    refreshBadge();
+    setInterval(refreshBadge, 30000);
+  })();
+</script>
+</body>
+</html>
