@@ -29,12 +29,12 @@
         { label: '教学业务', items: [
           { key: 'class', text: '班级与业务管理', ico: '▦', soon: true },
           { key: 'course', text: '课程管理', ico: '▤', soon: true },
-          { key: 'homework', text: '作业管理', ico: '✎', soon: true },
+          { key: 'homework', text: '作业管理', ico: '✎', href: '/teacher/workspace.html?tab=homeworks' },
           { key: 'qb', text: '题型题库', ico: '▦', soon: true },
-          { key: 'exam', text: '考试管理', ico: '◷', soon: true },
-          { key: 'lab', text: '实验管理', ico: '⌘', soon: true },
-          { key: 'kg', text: '知识图谱编辑', ico: '✧', soon: true },
-          { key: 'notice', text: '站内通知', ico: '✉', soon: true }
+          { key: 'exam', text: '考试管理', ico: '◷', href: '/teacher/workspace.html?tab=exams' },
+          { key: 'lab', text: '实验管理', ico: '⌘', href: '/teacher/workspace.html?tab=labs' },
+          { key: 'kg', text: '知识图谱编辑', ico: '✧', href: '/teacher/workspace.html?tab=knowledge' },
+          { key: 'notice', text: '站内通知', ico: '✉', href: '/teacher/workspace.html?tab=notifications' }
         ]},
         { label: '账户设置', items: [
           { key: 'profile', text: '个人信息', ico: '☰', href: '/common/profile.html' }
@@ -52,7 +52,7 @@
           { key: 'homework', text: '作业提交', ico: '✎', soon: true },
           { key: 'exam', text: '在线考试', ico: '◷', soon: true },
           { key: 'ai', text: '课程 AI 助教', ico: '✧', soon: true },
-          { key: 'lab', text: '在线实验与评测', ico: '⌘', soon: true },
+          { key: 'lab', text: '在线实验与评测', ico: '⌘', href: '/student/labs.html' },
           { key: 'kg', text: '知识图谱', ico: '◈', soon: true }
         ]},
         { label: '账户设置', items: [
@@ -126,7 +126,8 @@
     main.insertBefore(topbar, main.firstChild);
     document.getElementById('logout-btn').addEventListener('click', Edu.logout);
     document.getElementById('notice-btn').addEventListener('click', () => {
-      Edu.toast('「站内通知」模块开发中', false);
+      if (user.roleCode === 'TEACHER') location.href = '/teacher/workspace.html?tab=notifications';
+      else Edu.toast('「站内通知」模块开发中', false);
     });
 
     sidebar.querySelectorAll('[data-soon]').forEach(el => {
@@ -141,8 +142,8 @@
   function isAllowedPath(roleCode, pathname) {
     if (pathname === '/common/profile.html') return true;
     if (roleCode === 'ADMIN' && (pathname === '/admin/home.html' || pathname === '/admin/audit.html')) return true;
-    if (roleCode === 'TEACHER' && pathname === '/teacher/home.html') return true;
-    if (roleCode === 'STUDENT' && pathname === '/student/home.html') return true;
+    if (roleCode === 'TEACHER' && (pathname === '/teacher/home.html' || pathname === '/teacher/workspace.html')) return true;
+    if (roleCode === 'STUDENT' && (pathname === '/student/home.html' || pathname === '/student/labs.html')) return true;
     return false;
   }
 
