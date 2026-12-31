@@ -2,27 +2,41 @@ package com.smartedu.edusmart.student.service;
 
 import com.smartedu.edusmart.common.dto.UserVO;
 import com.smartedu.edusmart.common.exception.BizException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.sql.Statement;
+import java.time.Duration;
+import java.util.*;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-
-/**
- * 学生端业务服务（后续课程、作业、考试、AI 助教、实验等业务在此包下扩展）
- */
 @Service
 public class StudentService {
+    private final JdbcTemplate db;
+    private final ObjectMapper json;
+    private final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    public StudentService(JdbcTemplate db){this.db=db;this.json=new ObjectMapper();}
 
-    public Map<String, Object> homeSummary(UserVO user) {
-        if (!"STUDENT".equals(user.roleCode())) {
-            throw new BizException(403, "仅学生可访问学生端数据");
-        }
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("user", user);
-        data.put("modules", List.of(
-                "课程学习", "作业提交", "在线考试", "课程 AI 助教", "在线实验与评测", "知识图谱", "个人中心"
-        ));
-        return data;
-    }
+    public Map<String,Object> homeSummary(UserVO user){requireStudent(user);Map<String,Object> data=new LinkedHashMap<>();data.put("user",user);data.put("modules",List.of("课程学习","作业提交","在线考试","课程 AI 助教","在线实验与评测","知识图谱","个人中心"));return data;}
+
+    public List<Map<String,Object>> labs(UserVO u){requireStudent(u);return db.queryForList("SELECT l.experiment_id AS id,l.title,l.description,l.code_template,l.language,l.deadline,l.max_score,COALESCE((SELECT s.status FROM lab_submission s WHERE s.experiment_id=l.experiment_id AND s.student_id=? ORDER BY s.submit_time DESC LIMIT 1),'NOT_SUBMITTED') AS submission_status,(SELECT s.score FROM lab_submission s WHERE s.experiment_id=l.experiment_id AND s.student_id=? ORDER BY s.submit_time DESC LIMIT 1) AS score,(SELECT s.teacher_feedback FROM lab_submission s WHERE s.experiment_id=l.experiment_id AND s.student_id=? ORDER BY s.submit_time DESC LIMIT 1) AS teacher_feedback,(SELECT s.review_status FROM lab_submission s WHERE s.experiment_id=l.experiment_id AND s.student_id=? ORDER BY s.submit_time DESC LIMIT 1) AS review_status FROM lab_experiment l JOIN lab_experiment_class lc USING(experiment_id) JOIN edu_class_student cs USING(class_id) WHERE cs.user_id=? ORDER BY l.deadline",u.userId(),u.userId(),u.userId(),u.userId(),u.userId());}
+
+    @Transactional
+    public Map<String,Object> submitLab(UserVO u,long experimentId,Map<String,Object> body){requireStudent(u);String code=Objects.toString(body.get("code"),"").trim();if(code.isEmpty())throw new BizException(400,"代码不能为空");Integer allowed=db.queryForObject("SELECT count(*) FROM lab_experiment l JOIN lab_experiment_class lc USING(experiment_id) JOIN edu_class_student cs USING(class_id) WHERE l.experiment_id=? AND cs.user_id=? AND l.deadline>=NOW()",Integer.class,experimentId,u.userId());if(allowed==null||allowed==0)throw new BizException(404,"实验不存在、未分配给你或已截止");String language=db.queryForObject("SELECT language::text FROM lab_experiment WHERE experiment_id=?",String.class,experimentId);KeyHolder key=new GeneratedKeyHolder();db.update(con->{var ps=con.prepareStatement("INSERT INTO lab_submission(experiment_id,student_id,code_text,language,status) VALUES(?,?,?,CAST(? AS enum_language),'JUDGING')",Statement.RETURN_GENERATED_KEYS);ps.setLong(1,experimentId);ps.setLong(2,u.userId());ps.setString(3,code);ps.setString(4,language);return ps;},key);long submissionId=generatedId(key);String judgeMessage;try{judgeSubmission(experimentId,submissionId,code,language);judgeMessage="代码已自动评测";}catch(Exception ex){db.update("UPDATE lab_submission SET status='PENDING',error_message=? WHERE submission_id=?","自动评测暂不可用："+safeMessage(ex),submissionId);judgeMessage="代码已提交，自动评测服务暂不可用，教师仍可查看代码";}db.update("INSERT INTO sys_notification(sender_id,title,content,target_user_id,biz_type,biz_id,jump_url) SELECT ?,?, ?,teacher_id,'LAB_SUBMITTED',experiment_id,? FROM lab_experiment WHERE experiment_id=?",u.userId(),"收到实验代码提交",u.realName()+" 提交了实验代码，评测状态："+judgeMessage,"/teacher/workspace.html?tab=labs",experimentId);db.update("INSERT INTO sys_user_notification(notification_id,user_id) SELECT currval(pg_get_serial_sequence('sys_notification','notification_id')),teacher_id FROM lab_experiment WHERE experiment_id=? ON CONFLICT DO NOTHING",experimentId);return Map.of("submitted",true,"message",judgeMessage,"submissionId",submissionId);}
+
+    private void judgeSubmission(long experimentId,long submissionId,String code,String language)throws Exception{Map<String,Object> service=db.queryForMap("SELECT endpoint FROM lab_judge_service WHERE enabled=TRUE ORDER BY service_id LIMIT 1");Map<String,Object> exp=db.queryForMap("SELECT time_limit_ms,memory_limit_mb FROM lab_experiment WHERE experiment_id=?",experimentId);List<Map<String,Object>> cases=db.queryForList("SELECT testcase_id,case_name,input_data,expected_output,score,is_hidden FROM lab_testcase WHERE experiment_id=? ORDER BY sort_order,testcase_id",experimentId);if(cases.isEmpty())throw new IllegalStateException("该实验尚未配置评测用例");Map<String,Object> payload=new LinkedHashMap<>();payload.put("submissionId",submissionId);payload.put("language",language);payload.put("sourceCode",code);payload.put("timeLimitMs",exp.get("time_limit_ms"));payload.put("memoryLimitMb",exp.get("memory_limit_mb"));payload.put("testcases",cases);String requestJson=json.writeValueAsString(payload);HttpRequest request=HttpRequest.newBuilder(URI.create(Objects.toString(service.get("endpoint")))).timeout(Duration.ofSeconds(40)).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(requestJson)).build();HttpResponse<String> response=http.send(request,HttpResponse.BodyHandlers.ofString());if(response.statusCode()<200||response.statusCode()>=300)throw new IllegalStateException("评测服务返回 HTTP "+response.statusCode());JsonNode root=json.readTree(response.body());String status=root.path("status").asText("WRONG_ANSWER");Set<String> allowed=Set.of("ACCEPTED","WRONG_ANSWER","COMPILE_ERROR","RUNTIME_ERROR","TIME_LIMIT_EXCEEDED","MEMORY_LIMIT_EXCEEDED");if(!allowed.contains(status))throw new IllegalStateException("评测服务响应 status 无效");JsonNode results=root.path("results");if(!results.isArray())throw new IllegalStateException("评测服务响应缺少 results 数组");Map<Long,Map<String,Object>> byId=new HashMap<>();for(Map<String,Object> c:cases)byId.put(((Number)c.get("testcase_id")).longValue(),c);int passed=0;double score=0;long duration=0;for(JsonNode r:results){long caseId=r.path("testcaseId").asLong(-1);Map<String,Object> c=byId.get(caseId);boolean ok=r.path("passed").asBoolean(false);if(ok&&c!=null){passed++;score+=((Number)c.get("score")).doubleValue();}duration+=r.path("runtimeMs").asLong(0);db.update("INSERT INTO lab_judge_result(submission_id,testcase_id,case_name,passed,actual_output,runtime_ms,error_message,score) VALUES(?,?,?,?,?,?,?,?)",submissionId,caseId<0?null:caseId,r.path("caseName").asText(c==null?"用例":""+c.get("case_name")),ok,r.path("actualOutput").asText(""),r.path("runtimeMs").asInt(0),r.path("errorMessage").asText(null),ok&&c!=null?c.get("score"):0);}db.update("UPDATE lab_submission SET status=CAST(? AS enum_lab_submission_status),score=?,passed_count=?,total_count=?,judge_duration_ms=?,compile_output=?,error_message=? WHERE submission_id=?",status,score,passed,cases.size(),duration,root.path("compileOutput").asText(""),root.path("errorMessage").asText(null),submissionId);}
+    private String safeMessage(Exception ex){String message=ex.getMessage();return message==null?ex.getClass().getSimpleName():message.substring(0,Math.min(300,message.length()));}
+    private long generatedId(KeyHolder holder){Map<String,Object> keys=holder.getKeys();if(keys==null)throw new BizException(500,"数据库未返回提交编号");Object value=keys.get("submission_id");if(value==null)for(var entry:keys.entrySet())if(entry.getKey().equalsIgnoreCase("submission_id")){value=entry.getValue();break;}if(value instanceof Number n)return n.longValue();throw new BizException(500,"数据库未返回提交编号");}
+
+    @Transactional
+    public Map<String,Object> submitHomework(UserVO u,long homeworkId,Map<String,Object>b){requireStudent(u);String content=Objects.toString(b.get("content"),"").trim();if(content.isEmpty())throw new BizException(400,"提交内容不能为空");Map<String,Object> hw;try{hw=db.queryForMap("SELECT homework_id,class_id,teacher_id,title,allow_resubmit FROM hw_homework WHERE homework_id=? AND deadline>=NOW()",homeworkId);}catch(Exception e){throw new BizException(404,"作业不存在或已截止");}Integer member=db.queryForObject("SELECT count(*) FROM edu_class_student WHERE class_id=? AND user_id=?",Integer.class,hw.get("class_id"),u.userId());if(member==null||member==0)throw new BizException(403,"当前账号不属于该作业班级");Integer existing=db.queryForObject("SELECT count(*) FROM hw_submission WHERE homework_id=? AND student_id=?",Integer.class,homeworkId,u.userId());if(existing!=null&&existing>0&&!Boolean.TRUE.equals(hw.get("allow_resubmit")))throw new BizException(400,"该作业不允许重复提交");db.update("INSERT INTO hw_submission(homework_id,student_id,content_text) VALUES(?,?,?) ON CONFLICT(homework_id,student_id) DO UPDATE SET content_text=EXCLUDED.content_text,submit_count=hw_submission.submit_count+1,submit_time=NOW(),status='SUBMITTED'",homeworkId,u.userId(),content);db.update("INSERT INTO sys_notification(sender_id,title,content,target_user_id,biz_type,biz_id,jump_url) VALUES(?,?,?,?,'HOMEWORK_SUBMITTED',?,?)",u.userId(),"收到作业提交："+hw.get("title"),u.realName()+" 已提交作业「"+hw.get("title")+"」。",hw.get("teacher_id"),homeworkId,"/teacher/workspace.html?tab=notifications");db.update("INSERT INTO sys_user_notification(notification_id,user_id) SELECT currval(pg_get_serial_sequence('sys_notification','notification_id')),? ON CONFLICT DO NOTHING",hw.get("teacher_id"));return Map.of("submitted",true);}
+
+    private void requireStudent(UserVO u){if(!"STUDENT".equals(u.roleCode()))throw new BizException(403,"仅学生可访问学生端数据");}
 }
