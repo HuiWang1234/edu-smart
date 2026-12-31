@@ -32,15 +32,13 @@
         /* 教师端 C（/teacher/teacherc/）：class / import / notice */
         { label: '教学业务', items: [
           { key: 'class', text: '班级与业务管理', ico: '▦', soon: true },
-          { key: 'course', text: '课程管理', ico: '▤', soon: true },
-          { key: 'homework', text: '作业管理', ico: '✎', href: '/teacher/workspace.html?tab=homeworks' },
-          { key: 'qb', text: '题型题库', ico: '▦', soon: true },
+          { key: 'course', text: '课程管理', ico: '▤', href: '/teacher/teachera/course.html' },
+          { key: 'homework', text: '作业管理', ico: '✎', href: '/teacher/teachera/homework.html' },
+          { key: 'qb', text: '题型题库', ico: '▦', href: '/teacher/teachera/qb.html' },
           { key: 'exam', text: '考试管理', ico: '◷', href: '/teacher/workspace.html?tab=exams' },
           { key: 'lab', text: '实验管理', ico: '⌘', href: '/teacher/workspace.html?tab=labs' },
           { key: 'kg', text: '知识图谱编辑', ico: '✧', href: '/teacher/workspace.html?tab=knowledge' },
           { key: 'import', text: '学生账号导入', ico: '⇪', soon: true },  // C: /teacher/teacherc/import.html
-          { key: 'course', text: '课程管理', ico: '▤', soon: true },      // A: /teacher/teachera/course.html
-          { key: 'qb', text: '题型题库', ico: '▦', soon: true },          // A: /teacher/teachera/qb.html
           { key: 'notice', text: '消息中心', ico: '✉', href: '/teacher/teacherc/notice.html' } // C
         ]},
         { label: '账户设置', items: [
