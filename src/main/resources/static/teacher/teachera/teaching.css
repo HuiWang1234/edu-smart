@@ -1,0 +1,268 @@
+.teacher-loading {
+  color: var(--muted);
+  text-align: center;
+  padding: 48px 0;
+  animation: reveal-loading 0s 250ms backwards;
+}
+@keyframes reveal-loading { from { opacity: 0; } to { opacity: 1; } }
+.teach {
+  color: var(--text);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.teach .bar,
+.teach .tools,
+.teach .stats {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.teach .bar {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.teach .tools {
+  margin: 10px 0;
+}
+.teach .tools :is(input, select),
+.teach .bar select {
+  width: auto;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+.teach h1,
+.teach h2,
+.teach h3,
+.teach p {
+  margin: 0;
+}
+.teach h1 {
+  font-size: 25px;
+  color: var(--green-950);
+}
+.teach h2 {
+  font-size: 18px;
+}
+.teach h3 {
+  font-size: 15px;
+}
+.teach small,
+.teach .blank {
+  color: var(--muted);
+  font-size: 13px;
+}
+.teach .blank {
+  text-align: center;
+  padding: 48px 8px;
+}
+.teach .scroll {
+  overflow: auto;
+  margin-top: 16px;
+}
+.teach table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+.teach td,
+.teach th {
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--border);
+  max-width: 340px;
+  min-width: 84px;
+}
+.teach th {
+  background: var(--green-50);
+  color: var(--green-800);
+  white-space: nowrap;
+}
+.teach .btn {
+  margin: 2px;
+  white-space: nowrap;
+}
+.teach [data-act^="del"],
+.teach [data-act="remove"],
+.teach .err {
+  color: #aa3729;
+}
+.teach .tag {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #edf5ef;
+  color: #16604d;
+  font-size: 13px;
+}
+.teach .stats .tag {
+  font-size: 15px;
+  padding: 12px;
+  margin-top: 12px;
+}
+dialog.teach {
+  margin: auto;
+  border: none;
+  border-radius: 16px;
+  width: min(650px, 95vw);
+  max-height: 90vh;
+  padding: 26px;
+  box-shadow: 0 16px 64px #122c2930;
+}
+dialog.teach::backdrop {
+  background: #102b285e;
+}
+dialog.teach form,
+dialog.teach label {
+  display: grid;
+  gap: 10px;
+}
+dialog.teach .bar {
+  margin-bottom: 4px;
+}
+.teach .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.teach fieldset,
+.teach [contenteditable] {
+  border: 1px solid #cbdad4;
+  padding: 12px;
+  border-radius: 8px;
+  min-width: 0;
+}
+.teach fieldset label {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 18px;
+}
+.teach input[type="checkbox"] {
+  min-height: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--green-800);
+}
+.teach [contenteditable] {
+  min-height: 110px;
+}
+.teach .text {
+  white-space: pre-wrap;
+  margin: 12px 0;
+}
+.teach a {
+  color: var(--green-800);
+  font-weight: 600;
+}
+@media (max-width: 650px) {
+  .teach .pair {
+    grid-template-columns: 1fr;
+  }
+  .teach .card {
+    padding: 14px;
+  }
+  .teach .bar {
+    align-items: start;
+  }
+}
+dialog.teach [hidden] { display: none; }
+#formats button[aria-pressed="true"] {
+  background: var(--green-800);
+  border-color: var(--green-800);
+  color: white;
+}
+#intro[contenteditable] { margin-top: 8px; }
+#intro[contenteditable]:focus { outline: 2px solid var(--green-600); }
+#intro :is(b, strong) { font-weight: 700; }
+#intro :is(i, em) { font-style: italic; }
+#intro u { text-decoration: underline; }
+
+/* 题库筛选与批量操作 */
+.teach .qb[aria-busy="true"] { opacity: .6; }
+.teach .qb-type-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 300px) auto;
+  justify-content: start;
+  align-items: center;
+  gap: 10px;
+}
+.teach .qb-type-row label { font-weight: 600; }
+.teach .qb-type-row :is(select, button) {
+  margin: 0;
+  height: 42px;
+  min-width: 0;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.teach .qb-type-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+  gap: 6px;
+}
+.teach .qb-type-item .btn { margin: 0; }
+dialog.teach :is(.qb-type-item,.qb-type-grid,.qb-type-footer) label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  min-width: 0;
+}
+dialog.teach .qb-type-item label:has(:disabled) { cursor: not-allowed; }
+dialog.teach .qb-type-item small { min-width: 52px; }
+dialog.teach input[type="checkbox"] { flex: none; margin: 0; }
+.teach .qb-type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr));
+  gap: 10px;
+}
+.teach .qb-type-grid label {
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.teach .qb-type-grid label:has(:checked) {
+  background: var(--green-50);
+  border-color: var(--green-600);
+}
+.teach .qb-line, .teach .qb-actions, .teach .qb-select {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.teach .qb-select { font-weight: 600; max-width: 100%; }
+.teach .qb-select select { width: min(300px, 100%); font-weight: 400; }
+.teach .qb-search {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.teach .qb-search input { flex: 1 1 195px; max-width: 360px; min-width: 0; }
+.teach .qb-line > select { width: auto; }
+.teach .qb-actions { margin-left: auto; gap: 6px; }
+.teach .qb button:disabled { opacity: .48; cursor: not-allowed; }
+.teach #qb-batch {
+  background: var(--green-50);
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.teach #qb-batch[hidden] { display: none; }
+.teach .qb :is(td,th):first-child { min-width: 44px; width: 44px; }
+.teach .qb :is(td,th):last-child { white-space: nowrap; width: 125px; }
+.teach .qb td:nth-child(2) { width: 48%; }
+.teach .qb-stem { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.teach .qb tbody tr:hover, .teach .qb tr:has(td input:checked) { background: var(--green-50); }
+.teach .qb-pages { margin-top: 14px; justify-content: flex-end; font-size: 14px; }
+.teach .qb-pages small { margin-right: auto; }
+@media(max-width:650px) {
+  .teach .qb-type-row { grid-template-columns: minmax(0,1fr) auto; }
+  .teach .qb-type-row label { grid-column: 1 / -1; }
+  .teach .qb-type-row :is(select, button) { padding: 0 8px; }
+  .teach .qb-actions { margin-left: 0; }
+  .teach .qb-select, .teach .qb-select select { width: 100%; }
+}
